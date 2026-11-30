@@ -1,10 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, input, model } from '@angular/core';
+import { Component, computed, input, model } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Collapsible } from '../collapsible/collapsible';
 
 let nextId = 0;
+
+/** Subtítulo de todo card enquanto carrega. */
+export const LOADING_TEXT = 'Carregando…';
 
 /**
  * Card do site, num padrão só para todos os quadros (tabelas, rankings, cards da partida, esqueletos):
@@ -28,6 +31,7 @@ let nextId = 0;
     '[attr.role]': 'heading() || label() ? "region" : null',
     '[attr.aria-labelledby]': 'heading() ? headingId() : null',
     '[attr.aria-label]': 'heading() ? null : label() || null',
+    '[attr.aria-busy]': 'loading() || null',
   },
   template: `
     <ng-template #titleRow>
@@ -51,16 +55,16 @@ let nextId = 0;
           <app-collapsible class="card-heading" [heading]="2" [(open)]="open">
             <span collapsible-label class="card-label">
               <ng-container [ngTemplateOutlet]="titleRow" />
-              @if (subtitle()) {
-                <span class="subtitle">{{ subtitle() }}</span>
+              @if (shownSubtitle(); as sub) {
+                <span class="subtitle">{{ sub }}</span>
               }
             </span>
           </app-collapsible>
         } @else {
           <div class="card-heading">
             <h2><ng-container [ngTemplateOutlet]="titleRow" /></h2>
-            @if (subtitle()) {
-              <p class="subtitle">{{ subtitle() }}</p>
+            @if (shownSubtitle(); as sub) {
+              <p class="subtitle">{{ sub }}</p>
             }
           </div>
         }
@@ -81,6 +85,11 @@ export class Card {
   icon = input<string | null>(null);
   /** Ícone SVG registrado (ex.: chuteira), no lugar do `icon`. */
   svgIcon = input<string | null>(null);
+  /**
+   * Conteúdo carregando (esqueleto): o subtítulo vira "Carregando…" (em todos os cards, no mesmo lugar e
+   * com a mesma altura do subtítulo pronto) e o card fica marcado como ocupado para leitores de tela.
+   */
+  loading = input(false);
   /** Jogo ao vivo: título no azul do ao vivo, com a bolinha piscando. */
   live = input(false);
   flush = input(false);
@@ -91,4 +100,5 @@ export class Card {
 
   private readonly generatedId = `card-title-${++nextId}`;
   protected headingId = () => this.titleId() ?? this.generatedId;
+  protected shownSubtitle = computed(() => (this.loading() ? LOADING_TEXT : this.subtitle()));
 }

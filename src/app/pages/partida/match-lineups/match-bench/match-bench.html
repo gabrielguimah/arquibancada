@@ -6,7 +6,12 @@
         <app-match-coach class="coach" [team]="t.team" [coach]="c" />
       }
       <!-- Reservas: o expansível do site (fechado, só o título com a quantidade). -->
-      <app-collapsible class="bench-list" [heading]="3" [(open)]="benchOpen">
+      <app-collapsible
+        class="bench-list"
+        [heading]="3"
+        [open]="sections.isOpen(t.team.id, 'bench')"
+        (openChange)="sections.set(t.team.id, 'bench', $event, teamIds())"
+      >
         <span collapsible-label class="section-label">
           <img crest [src]="t.team.logo" alt="" width="18" height="18" />
           Reservas
@@ -79,7 +84,12 @@
       <!-- Desfalques do time (lesionados, suspensos, dúvidas), só se houver. -->
       @if (absencesOf(t.team.id); as list) {
         @if (list.length) {
-          <app-match-absences [team]="t.team" [absences]="list" [(open)]="absencesOpen" />
+          <app-match-absences
+            [team]="t.team"
+            [absences]="list"
+            [open]="sections.isOpen(t.team.id, 'absences')"
+            (openChange)="sections.set(t.team.id, 'absences', $event, teamIds())"
+          />
         }
       }
     </section>

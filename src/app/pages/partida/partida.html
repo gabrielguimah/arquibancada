@@ -83,7 +83,7 @@
         </li>
         @if (league(); as l) {
           <li>
-            <img [src]="l.logo" alt="" width="16" height="16" />
+            <img retry [src]="l.logo" alt="" width="16" height="16" />
             {{ l.name }}
             @if (l.round) {
               <span class="sep" aria-hidden="true">•</span> {{ l.round }}
@@ -126,7 +126,7 @@
     </app-card>
   } @else {
     <!-- Esqueleto do cabeçalho enquanto a partida carrega. -->
-    <app-card class="header" aria-busy="true" label="Carregando partida">
+    <app-card class="header" [loading]="true" label="Carregando partida">
       <div class="scoreboard" aria-hidden="true">
         <div class="team home"><span class="sk sk-name"></span><span class="sk sk-crest"></span></div>
         <div class="center"><span class="sk sk-score"></span><span class="sk sk-status"></span></div>

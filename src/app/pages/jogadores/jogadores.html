@@ -26,6 +26,7 @@
       [svgIcon]="b.svgIcon"
       [heading]="b.title"
       [subtitle]="b.subtitle"
+      [loading]="b.loading"
       [flush]="true"
     >
       <span card-header-end class="unit">{{ b.unit }}</span>
@@ -51,16 +52,9 @@
             <li class="row">
               <span class="rank">{{ r.rank }}</span>
               <span class="photo">
-                <img [src]="r.photo" [alt]="" width="36" height="36" loading="lazy" />
-                <img
-                  crest
-                  class="badge"
-                  [src]="r.team.logo"
-                  [alt]=""
-                  width="16"
-                  height="16"
-                  loading="lazy"
-                />
+                <img playerPhoto [src]="r.photo" alt="" width="36" height="36" loading="lazy" />
+                <!-- Escudo num círculo (o fundo fica em volta: o escudo é centralizado pela diretiva crest). -->
+                <span class="badge"><img crest [src]="r.team.logo" alt="" width="16" height="16" loading="lazy" /></span>
               </span>
               <span class="who">
                 <strong>{{ r.name }}</strong>

@@ -6,6 +6,7 @@
   subtitle="Antes desta partida"
   [live]="live()"
   [collapsible]="true"
+  [loading]="forms() === null && !failed()"
   [(open)]="expanded"
   [class.open]="expanded()"
 >

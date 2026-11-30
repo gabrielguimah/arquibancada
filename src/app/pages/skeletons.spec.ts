@@ -22,6 +22,7 @@ const pendingApi: Partial<Record<keyof ApiFootball, () => typeof NEVER>> = {
   fixturesOn: () => NEVER,
   standings: () => NEVER,
   teamRatings: () => NEVER,
+  leaders: () => NEVER,
   topScorers: () => NEVER,
   topAssists: () => NEVER,
   topRated: () => NEVER,
@@ -86,8 +87,8 @@ describe('Quadros de estatísticas', () => {
         {
           provide: ApiFootball,
           useValue: {
-            topScorers: () => of(players),
-            topAssists: () => of(players),
+            leaders: () => of({ fixtures: [], scorers: players, assists: players }),
+            fixturesOn: () => NEVER,
             topRated: () => NEVER,
             playerStats: () => NEVER,
             rounds: () => NEVER,

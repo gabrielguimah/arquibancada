@@ -153,6 +153,14 @@ export interface FormMatch {
   ag: number;
 }
 
+/** Artilharia e assistências do Worker (`players/leaders`), no formato de `players/topscorers`. */
+export interface Leaders {
+  /** Jogos já somados (os outros, rolando ou recém-acabados, o site soma com os lances). */
+  fixtures: number[];
+  scorers: PlayerStat[];
+  assists: PlayerStat[];
+}
+
 /** Item de `players/topscorers` e `players/topassists`. */
 export interface PlayerStat {
   player: { id: number; name: string; photo: string };
@@ -355,6 +363,16 @@ export class ApiFootball {
 
   topAssists(): Observable<PlayerStat[]> {
     return this.get<PlayerStat[]>('players/topassists', {}).pipe(map(renamePlayerStats));
+  }
+
+  /**
+   * Artilharia e assistências somadas jogo a jogo no Worker (o ranking pronto da API leva dias para contar
+   * os jogos), com os jogos que já entraram (`fixtures`): os outros o site soma por cima, ao vivo.
+   */
+  leaders(): Observable<Leaders> {
+    return this.http
+      .get<Leaders>(`${API_URL}/players/leaders`)
+      .pipe(map((r) => ({ ...r, scorers: renamePlayerStats(r.scorers), assists: renamePlayerStats(r.assists) })));
   }
 
   /** Melhores notas médias da temporada (mínimo de jogos definido no Worker). */

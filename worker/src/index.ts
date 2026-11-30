@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { BROADCASTS_PATH, broadcastsTtl, fetchBroadcasts, validDate } from './broadcasts';
 import { keyFor } from './cache-key';
 import { GoalPush } from './goal-push';
-import { FINISHED as FINISHED_STATUSES, LIVE_STATUSES } from '../../src/app/shared/fixture-status';
+import { FINISHED as FINISHED_STATUSES, LIVE_STATUSES } from '../../src/app/shared/utils/fixture-status';
 
 export { GoalPush };
 
@@ -62,6 +62,14 @@ const TEAM_LAST_MATCHES = 5;
 const TEAM_STATS_TTL = 3600;
 // Grupos fixos de rodadas: a chave do cache de cada grupo só muda quando um jogo dele termina.
 const ROUNDS_PER_CALL = 2;
+
+// Artilharia e assistências, somadas dos detalhes de cada jogo encerrado (os mesmos das estatísticas dos
+// times, sem chamada a mais). O ranking pronto da API (players/topscorers) leva dias para contar os jogos:
+// em 29/11/2026, horas depois dos jogos, ainda não tinha os gols do dia. Este conta o jogo assim que ele
+// acaba; o site soma por cima os gols dos jogos rolando (e dos que acabaram e ainda não entraram aqui).
+const LEADERS_PATH = 'players/leaders';
+const LEADERS_VERSION = 1;
+const LEADERS_SIZE = 30;
 
 // Time da rodada (4-3-3): melhores notas da rodada por posição, como o "time da semana" do SofaScore.
 const ROUND_TEAM_PATH = 'players/team-of-round';
@@ -446,6 +454,77 @@ function seasonFinishedKey(season: string): string {
   return `fixtures?league=${BRASILEIRAO}&season=${season}&status=FT-AET-PEN`;
 }
 
+function leadersKey(season: string): string {
+  return `${LEADERS_PATH}?league=${BRASILEIRAO}&season=${season}&v=${LEADERS_VERSION}`;
+}
+
+/** Números de um jogador somados jogo a jogo (artilharia e assistências). */
+interface LeaderTotals {
+  player: { id: number; name: string; photo: string };
+  /** Time do jogo mais recente (quem trocou de clube no campeonato aparece no atual). */
+  team: TeamRef;
+  lastPlayed: number;
+  games: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+  penalties: number;
+}
+
+/** Soma os números de cada jogador de um jogo encerrado (quem entrou em campo). */
+function addLeaderTotals(totals: Map<number, LeaderTotals>, f: FixtureDetail) {
+  for (const side of f.players ?? []) {
+    const team = side.team.id === f.teams.home.id ? f.teams.home : f.teams.away;
+    for (const p of side.players) {
+      const stat = p.statistics[0];
+      const minutes = stat?.games.minutes ?? 0;
+      if (!stat || minutes <= 0) continue;
+      const t = totals.get(p.player.id) ?? {
+        player: { id: p.player.id, name: playerName(p.player), photo: p.player.photo },
+        team: { id: team.id, name: team.name, logo: team.logo },
+        lastPlayed: 0,
+        games: 0,
+        minutes: 0,
+        goals: 0,
+        assists: 0,
+        penalties: 0,
+      };
+      t.games += 1;
+      t.minutes += minutes;
+      t.goals += stat.goals?.total ?? 0;
+      t.assists += stat.goals?.assists ?? 0;
+      t.penalties += stat.penalty.scored ?? 0;
+      if (f.fixture.timestamp > t.lastPlayed) {
+        t.lastPlayed = f.fixture.timestamp;
+        t.team = { id: team.id, name: team.name, logo: team.logo };
+      }
+      totals.set(p.player.id, t);
+    }
+  }
+}
+
+/**
+ * Ranking no mesmo formato de `players/topscorers` (o site lê os dois do mesmo jeito). Empate: quem
+ * jogou menos minutos fica na frente, como no ranking da API.
+ */
+function leaderRanking(totals: LeaderTotals[], value: (t: LeaderTotals) => number) {
+  return totals
+    .filter((t) => value(t) > 0)
+    .sort((a, b) => value(b) - value(a) || a.minutes - b.minutes || a.player.name.localeCompare(b.player.name))
+    .slice(0, LEADERS_SIZE)
+    .map((t) => ({
+      player: t.player,
+      statistics: [
+        {
+          team: t.team,
+          games: { appearences: t.games, minutes: t.minutes, rating: null },
+          goals: { total: t.goals, assists: t.assists },
+          penalty: { scored: t.penalties },
+        },
+      ],
+    }));
+}
+
 function teamStatsKey(season: string): string {
   return `${TEAM_RATINGS_PATH}/stats?league=${BRASILEIRAO}&season=${season}&v=${TEAM_RATINGS_VERSION}`;
 }
@@ -635,6 +714,8 @@ export class ApiCache extends DurableObject<Env> {
   private crawling = false;
   // Montagem das estatísticas dos times em andamento (uma por vez).
   private teamStatsBuild: Promise<void> | null = null;
+  // Quantos jogos encerrados há na última lista lida (para notar um jogo que acabou).
+  private finishedCount: { body: string; count: number } | null = null;
   private renamed = new Map<string, { source: string; names: Map<number, string>; body: string }>();
   private namesSource: { fetchedAt: number; names: Map<number, string> } | null = null;
   private ratingsSource: { fetchedAt: number; ratings: Record<string, number> | null } | null = null;
@@ -1141,11 +1222,8 @@ export class ApiCache extends DurableObject<Env> {
     // Versão antiga (sem as notas por jogo ou sem casa/fora): refaz.
     const outdated = !entry?.body.includes('"ratings"') || !entry.body.includes('"home"');
     const stale = !entry || Date.now() - entry.fetchedAt >= entry.ttl * 1000 || outdated;
-    if (stale && !this.teamStatsBuild) {
-      this.teamStatsBuild = this.buildTeamStats()
-        .catch((err) => console.error('estatísticas dos times falharam', err))
-        .finally(() => (this.teamStatsBuild = null));
-    }
+    // Sem a artilharia (montagem de antes dela): refaz também.
+    if (stale || !this.read(leadersKey(this.env.SEASON))) this.rebuildTeamStats();
     return entry;
   }
 
@@ -1158,6 +1236,43 @@ export class ApiCache extends DurableObject<Env> {
       this.ratingsSource = { fetchedAt: entry.fetchedAt, ratings };
     }
     return this.ratingsSource.ratings;
+  }
+
+  /**
+   * Artilharia e assistências somadas jogo a jogo (ver LEADERS_PATH). Quando acaba mais um jogo (a lista
+   * de encerrados fica 1 min em cache com jogo rolando), refaz em segundo plano: só o grupo de jogos que
+   * mudou vai à API. O site busca de novo a cada minuto enquanto houver jogo a contar.
+   */
+  async leaders(): Promise<CacheResult | CacheError> {
+    const entry = this.read(leadersKey(this.env.SEASON));
+    const finished = await this.get(seasonFinishedKey(this.env.SEASON));
+    if (!('error' in finished) && entry) {
+      if (this.finishedCount?.body !== finished.body) {
+        this.finishedCount = { body: finished.body, count: (JSON.parse(finished.body) as ApiBody).response?.length ?? 0 };
+      }
+      const counted = (JSON.parse(entry.body) as { fixtures: number[] }).fixtures.length;
+      if (this.finishedCount.count !== counted) this.rebuildTeamStats();
+    }
+    // Sem nada montado (ou velho): o mesmo cálculo das estatísticas dos times.
+    this.teamStatsEntry();
+    if (!entry) return { httpStatus: 503, error: 'Artilharia sendo montada, tente em alguns minutos' };
+    const names = this.playerNames();
+    let body = entry.body;
+    if (names) {
+      const parsed = JSON.parse(body) as unknown;
+      renamePlayers(parsed, names);
+      body = JSON.stringify(parsed);
+    }
+    // 1 min no navegador: o site volta a perguntar enquanto houver jogo a contar.
+    return { body, status: 'HIT', age: 0, ttl: 60 };
+  }
+
+  /** Recalcula as estatísticas dos times (e a artilharia) em segundo plano, se não estiver recalculando. */
+  private rebuildTeamStats() {
+    if (this.teamStatsBuild) return;
+    this.teamStatsBuild = this.buildTeamStats()
+      .catch((err) => console.error('estatísticas dos times falharam', err))
+      .finally(() => (this.teamStatsBuild = null));
   }
 
   /**
@@ -1298,11 +1413,16 @@ export class ApiCache extends DurableObject<Env> {
     const byTeam = new Map<number, { team: TeamRef; matches: TeamMatch[] }>();
     // Nota de cada time em cada jogo (`<jogo>-<time>`): média dos últimos jogos na página da partida.
     const ratings: Record<string, number> = {};
+    // Artilharia e assistências (ver LEADERS_PATH) e os jogos que entraram nelas.
+    const leaders = new Map<number, LeaderTotals>();
+    const counted: number[] = [];
     for (const ids of groups.values()) {
       const result = await this.get(`fixtures?ids=${ids.sort((a, b) => a - b).join('-')}`);
       if ('error' in result) return;
       for (const f of (JSON.parse(result.body) as { response: FixtureDetail[] }).response) {
         if (!FINISHED_STATUSES.has(f.fixture.status.short)) continue;
+        addLeaderTotals(leaders, f);
+        counted.push(f.fixture.id);
         for (const team of [f.teams.home, f.teams.away]) {
           const t = byTeam.get(team.id) ?? { team: { id: team.id, name: team.name, logo: team.logo }, matches: [] };
           const match = matchStats(f, team.id);
@@ -1343,6 +1463,17 @@ export class ApiCache extends DurableObject<Env> {
       }
     }
     this.store(teamStatsKey(this.env.SEASON), JSON.stringify({ season, last5, home, away, ratings }), TEAM_STATS_TTL);
+    const all = [...leaders.values()];
+    this.store(
+      leadersKey(this.env.SEASON),
+      JSON.stringify({
+        updatedAt: new Date().toISOString(),
+        fixtures: counted.sort((a, b) => a - b),
+        scorers: leaderRanking(all, (t) => t.goals),
+        assists: leaderRanking(all, (t) => t.assists),
+      }),
+      TEAM_STATS_TTL,
+    );
   }
 
   /** Executa a chamada à API a partir desta instância (usado pelas instâncias "fetch-<região>"). */
@@ -1492,6 +1623,8 @@ export default {
             ? await stub.playerStats()
             : url.pathname === `/${TEAM_RATINGS_PATH}`
               ? await stub.teamRatings()
+              : url.pathname === `/${LEADERS_PATH}`
+                ? await stub.leaders()
               : url.pathname === `/${TEAM_FORM_PATH}`
                 ? await stub.teamForm(teamFormParams(url))
               : url.pathname === `/${ROUND_TEAM_PATH}`

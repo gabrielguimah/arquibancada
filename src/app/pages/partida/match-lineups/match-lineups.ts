@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { Card } from '../../../shared/components/card/card';
@@ -12,6 +12,7 @@ import { PlayerPhoto } from '../../../shared/directives/player-photo';
 import { MatchBench } from './match-bench/match-bench';
 import { NO_RATING_CLASS, NO_RATING_LABEL, NO_RATING_TITLE, formatRating, ratingClass } from '../../../shared/utils/rating';
 import { lineups, pitchPositions, playerTip } from '../utils/lineups';
+import { TeamSections } from '../utils/team-sections';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Notice } from '../../../shared/components/notice/notice';
 
@@ -58,8 +59,11 @@ export class MatchLineups {
   protected formatRating = formatRating;
   protected noRating = { class: NO_RATING_CLASS, label: NO_RATING_LABEL, title: NO_RATING_TITLE };
   /** Bola já rolou? Antes disso (escalação divulgada, jogo adiado ou cancelado), o campo fica sem selo de nota. */
-  // Desfalques antes da escalação: fechados, abrem e fecham os dois times juntos.
-  protected absencesOpen = signal(false);
+  // Desfalques antes da escalação: fechados. Lado a lado, abrem os dois times juntos; um embaixo do outro
+  // (celular), só o do time tocado.
+  private host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  protected sections = new TeamSections(() => [...this.host.querySelectorAll<HTMLElement>('.before-team')]);
+  protected beforeTeamIds = computed(() => this.before().map((b) => b.team.id));
   /** Jogo em andamento: o título fica no azul do ao vivo, com a bolinha (como nos outros cards). */
   protected live = computed(() => isLive(this.fixture()));
   protected started = computed(() => !NOT_STARTED.has(this.fixture().fixture.status.short));

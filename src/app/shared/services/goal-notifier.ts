@@ -7,6 +7,11 @@ import { LiveFixtures } from './live-fixtures';
 
 // Aviso some sozinho depois deste tempo.
 const TOAST_MS = 10_000;
+// Intervalo máximo entre duas verificações para os gols novos ainda virarem aviso. Com o site aberto,
+// LiveFixtures verifica a cada 15 s (aba em segundo plano: o navegador atrasa até 1 min). Mais que isso,
+// a aba ou o app ficou congelado: ao voltar, os gols de minutos atrás pareceriam novos (o push já
+// avisou na hora). Aí a verificação só atualiza o que já foi visto, sem aviso nem som.
+const MAX_GAP_MS = 90_000;
 
 export interface GoalToast {
   id: string;
@@ -22,7 +27,8 @@ export interface GoalToast {
 
 /**
  * Avisa quando sai gol nos jogos do dia, a cada atualização de LiveFixtures. Os gols que já existiam
- * quando o site abriu (ou quando o jogo entrou no acompanhamento) não geram aviso; só os novos.
+ * quando o site abriu (ou quando o jogo entrou no acompanhamento) não geram aviso; só os novos. Nem os
+ * que saíram com a aba ou o app congelado em segundo plano (ver MAX_GAP_MS).
  */
 @Injectable({ providedIn: 'root' })
 export class GoalNotifier {
@@ -34,10 +40,18 @@ export class GoalNotifier {
   // Avisos que já tocaram o som (o mesmo gol chega pela página e pelo push, com o mesmo id).
   private played = new Set<string>();
 
+  // Última verificação (para notar a volta de uma aba ou app congelado).
+  private lastCheck: number | null = null;
+
   readonly toasts = signal<GoalToast[]>([]);
 
   constructor() {
-    this.live.onUpdate((fixtures) => fixtures.forEach((f) => this.check(f)));
+    this.live.onUpdate((fixtures) => {
+      const now = Date.now();
+      const silent = this.lastCheck !== null && now - this.lastCheck > MAX_GAP_MS;
+      this.lastCheck = now;
+      fixtures.forEach((f) => this.check(f, silent));
+    });
     // Push recebido pelo service worker (sw.js avisa as abas abertas): toca o som do site, mesmo com a
     // aba em segundo plano. O push costuma chegar antes da busca da própria página.
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
@@ -63,9 +77,11 @@ export class GoalNotifier {
     this.toasts.update((t) => t.filter((x) => x.id !== id));
   }
 
-  private check(f: Fixture) {
+  /** `silent`: só guarda o que há agora (gols de quando a aba estava congelada não viram aviso). */
+  private check(f: Fixture, silent = false) {
     const { state, alerts } = detectGoals(this.states.get(f.fixture.id), f);
     this.states.set(f.fixture.id, state);
+    if (silent) return;
     for (const a of alerts) {
       this.show({ id: a.id, type: a.type, fixture: f, goal: a.event, minute: minuteLabel(a.event), kind: kind(a.event), reason: a.reason });
     }

@@ -17,14 +17,6 @@ $line: var(--line-strong);
   }
 }
 
-// Ícone de informação ao lado do título (o texto de como as chances são calculadas vai no tooltip).
-.info-tip {
-  width: 18px;
-  height: 18px;
-  color: $muted;
-  font-size: 18px;
-  cursor: help;
-}
 
 .table-wrap {
   overflow-x: auto;

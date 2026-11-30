@@ -1,5 +1,5 @@
 <!-- O subtítulo diz o que a tabela mostra: totais ou médias, e de quem (os filtros da página). -->
-<app-card class="table" icon="directions_run" heading="Jogadores" [subtitle]="subtitle()" titleId="players-title" [flush]="true">
+<app-card class="table" icon="directions_run" heading="Jogadores" [subtitle]="subtitle()" [loading]="visible() === null && !message()" titleId="players-title" [flush]="true">
 <!-- Abas: tipo de estatística. -->
 <div class="pills tabs" role="tablist" aria-label="Tipo de estatística">
   @for (t of tabs; track t.id) {

@@ -1,7 +1,11 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ApiFootball, PlayerStat, RatedPlayer, Team, TopRated } from '../../api/api-football';
+import { forkJoin } from 'rxjs';
+import { ApiFootball, Fixture, PlayerStat, RatedPlayer, Team, TopRated } from '../../api/api-football';
+import { LiveFixtures } from '../../shared/services/live-fixtures';
+import { withLiveEvents } from './utils/live-leaders';
 import { Card } from '../../shared/components/card/card';
+import { PlayerPhoto } from '../../shared/directives/player-photo';
 import { Notice, NoticeMessage } from '../../shared/components/notice/notice';
 import { Crest } from '../../shared/directives/crest';
 import { FiltersPanel } from '../../shared/components/filters-panel/filters-panel';
@@ -19,6 +23,9 @@ const PAGE_SIZE = 10;
 const REGULAR_FRACTION = 0.5;
 // O ranking de notas é montado em segundo plano no Worker; enquanto não fica pronto, tenta de novo.
 const RATED_RETRY_MS = 60_000;
+// Com jogo a contar (rolando, ou que acabou e o Worker ainda não somou), busca a artilharia de novo neste
+// intervalo; os lances dos jogos rolando entram na hora, pelos jogos ao vivo (a cada 15 s).
+const LEADERS_REFRESH_MS = 60_000;
 
 type Filter = 'todos' | 'regulares';
 
@@ -62,7 +69,7 @@ interface Source<T> {
 
 @Component({
   selector: 'app-jogadores',
-  imports: [Card, Crest, Notice, FiltersPanel, Pager, PlayersTable, RoundTeamCard, SectionTabs, ToggleGroup],
+  imports: [Card, PlayerPhoto, Crest, Notice, FiltersPanel, Pager, PlayersTable, RoundTeamCard, SectionTabs, ToggleGroup],
   templateUrl: './jogadores.html',
   styleUrl: './jogadores.scss',
 })
@@ -88,8 +95,28 @@ export class Jogadores {
   // Página atual de cada quadro, pelo título.
   private pages = signal<Record<string, number>>({});
 
-  private scorers = signal<Source<Leader[]>>({ data: null, message: null });
-  private assists = signal<Source<Leader[]>>({ data: null, message: null });
+  // Artilharia e assistências: o ranking do Worker (com os jogos que ele já somou) e, por cima, os lances
+  // dos jogos que ele ainda não somou, vistos ao vivo nesta visita.
+  private live = inject(LiveFixtures);
+  private ranking = signal<{ counted: Set<number>; scorers: PlayerStat[]; assists: PlayerStat[] } | null>(null);
+  private rankingMessage = signal<NoticeMessage | null>(null);
+  private seenLive = signal(new Map<number, Fixture>());
+  private uncounted = computed(() => {
+    const counted = this.ranking()?.counted ?? new Set<number>();
+    return [...this.seenLive().values()].filter((f) => !counted.has(f.fixture.id));
+  });
+  private scorers = computed<Source<Leader[]>>(() => {
+    const r = this.ranking();
+    if (!r) return { data: null, message: this.rankingMessage() };
+    const players = withLiveEvents(r.scorers, this.uncounted(), 'goals');
+    return { data: fromStats(players, (s) => s.goals.total ?? 0, scorerDetail), message: null };
+  });
+  private assists = computed<Source<Leader[]>>(() => {
+    const r = this.ranking();
+    if (!r) return { data: null, message: this.rankingMessage() };
+    const players = withLiveEvents(r.assists, this.uncounted(), 'assists');
+    return { data: fromStats(players, (s) => s.goals.assists ?? 0, gamesDetail), message: null };
+  });
   private rated = signal<Source<TopRated>>({ data: null, message: null });
 
   /** Mínimo de jogos do filtro "Regulares": metade dos jogos de quem mais jogou no campeonato. */
@@ -136,17 +163,38 @@ export class Jogadores {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.retry));
+    // Jogos ao vivo (os mesmos do placar da página do campeonato): guarda os vistos nesta visita, para os
+    // gols não sumirem do ranking entre o apito final e o Worker somar o jogo.
+    this.live.start();
+    effect(() => {
+      const live = this.live.byId();
+      if (live.size) this.seenLive.update((seen) => new Map([...seen, ...live]));
+    });
+    const refresh = setInterval(() => {
+      if (this.live.byId().size || this.uncounted().length) this.loadLeaders();
+    }, LEADERS_REFRESH_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.retry);
+      clearInterval(refresh);
+    });
 
-    this.api.topScorers().subscribe({
-      next: (players) => this.scorers.set({ data: fromStats(players, (s) => s.goals.total ?? 0, scorerDetail), message: null }),
-      error: () => this.scorers.set({ data: null, message: FAILED }),
-    });
-    this.api.topAssists().subscribe({
-      next: (players) => this.assists.set({ data: fromStats(players, (s) => s.goals.assists ?? 0, gamesDetail), message: null }),
-      error: () => this.assists.set({ data: null, message: FAILED }),
-    });
+    this.loadLeaders();
     this.loadRated();
+  }
+
+  /** Artilharia e assistências do Worker; sem ela (ainda montando), os rankings prontos da API. */
+  private loadLeaders() {
+    this.api.leaders().subscribe({
+      next: (l) => this.ranking.set({ counted: new Set(l.fixtures), scorers: l.scorers, assists: l.assists }),
+      error: () => {
+        // Atualização que falhou: fica a que já está na tela.
+        if (this.ranking()) return;
+        forkJoin([this.api.topScorers(), this.api.topAssists()]).subscribe({
+          next: ([scorers, assists]) => this.ranking.set({ counted: new Set(), scorers, assists }),
+          error: () => this.rankingMessage.set(FAILED),
+        });
+      },
+    });
   }
 
   private loadRated() {

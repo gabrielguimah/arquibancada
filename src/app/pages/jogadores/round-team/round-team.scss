@@ -105,14 +105,23 @@ $muted: var(--muted);
     object-fit: cover;
   }
 
+  // Escudo do time no canto de baixo, à esquerda, centralizado no círculo branco (tamanhos pares: o
+  // escudo fica no meio exato, sem meio pixel sobrando de um lado).
   .badge {
     position: absolute;
-    left: -4px;
-    bottom: -2px;
-    padding: 1px;
+    left: -5px;
+    bottom: -3px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     background: #fff;
-    object-fit: contain;
+
+    img {
+      display: block;
+      object-fit: contain;
+    }
   }
 
   // Notas sempre com número branco (a cor do fundo segue a faixa); a sombra mantém o branco

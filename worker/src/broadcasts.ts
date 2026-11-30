@@ -4,7 +4,7 @@
 
 import { Broadcast, channelName } from '../../src/app/api/broadcast';
 import { TEAM_ID_BY_CBF } from '../../src/app/api/team-names';
-import { dayInBrasilia } from '../../src/app/shared/fixture-status';
+import { dayInBrasilia } from '../../src/app/shared/utils/fixture-status';
 
 export const BROADCASTS_PATH = 'onde-assistir';
 

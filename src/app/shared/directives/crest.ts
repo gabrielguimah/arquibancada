@@ -1,4 +1,5 @@
 import { Directive, ElementRef, HostListener, inject } from '@angular/core';
+import { retryImage } from '../utils/image-retry';
 
 // Lado visível (média geométrica da caixa não transparente) que todos os escudos devem aparentar.
 const TARGET_FILL = 0.86;
@@ -7,7 +8,8 @@ const scales = new Map<string, number>();
 
 /**
  * Equaliza o tamanho aparente dos escudos. As imagens da API têm formatos diferentes:
- * escudos redondos preenchem o quadro inteiro e parecem maiores que os de outros formatos.
+ * escudos redondos preenchem o quadro inteiro e parecem maiores que os de outros formatos. A escala vale
+ * para o elemento inteiro: fundo ou borda do escudo vão num elemento em volta (senão encolhem junto).
  */
 @Directive({
   selector: 'img[crest]',
@@ -15,6 +17,12 @@ const scales = new Map<string, number>();
 })
 export class Crest {
   private img = inject(ElementRef<HTMLImageElement>).nativeElement;
+
+  /** Falha passageira do servidor de imagens: tenta de novo (ver image-retry). */
+  @HostListener('error')
+  protected onError() {
+    retryImage(this.img);
+  }
 
   @HostListener('load')
   protected onLoad() {

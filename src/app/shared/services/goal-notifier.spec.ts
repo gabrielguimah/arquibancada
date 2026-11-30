@@ -50,6 +50,33 @@ describe('GoalNotifier', () => {
   });
 });
 
+describe('GoalNotifier: aba congelada', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('ao voltar de minutos em segundo plano, os gols que saíram nesse tempo não viram aviso; os seguintes sim', async () => {
+    vi.useFakeTimers({ now: 0, toFake: ['Date'] });
+    let current = fixture([goal(10, 'Pedro')]);
+    TestBed.configureTestingModule({
+      providers: [{ provide: ApiFootball, useValue: { fixturesOn: () => of([current]), fixturesByIds: () => of([current]) } }],
+    });
+    const notifier = TestBed.inject(GoalNotifier);
+    const live = TestBed.inject(LiveFixtures);
+    await live.poll();
+
+    // 5 min sem verificar (aba congelada): o gol dos 20' já foi avisado pelo push, na hora.
+    vi.setSystemTime(5 * 60_000);
+    current = fixture([goal(10, 'Pedro'), goal(20, 'Plata')]);
+    await live.poll();
+    expect(notifier.toasts()).toEqual([]);
+
+    // De volta ao ritmo normal (15 s): gol novo avisa.
+    vi.setSystemTime(5 * 60_000 + 15_000);
+    current = fixture([goal(10, 'Pedro'), goal(20, 'Plata'), goal(25, 'Arrascaeta')]);
+    await live.poll();
+    expect(notifier.toasts().map((t) => t.goal.player.name)).toEqual(['Arrascaeta']);
+  });
+});
+
 describe('GoalNotifier: gol anulado', () => {
   const varEvent = (elapsed: number, player: string, detail: string): FixtureEvent => ({
     ...goal(elapsed, player),

@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Collapsible } from '../../../../shared/components/collapsible/collapsible';
 import { Crest } from '../../../../shared/directives/crest';
@@ -9,6 +9,7 @@ import { absences } from '../../utils/absences';
 import { TeamLineup, playerTip } from '../../utils/lineups';
 import { MatchAbsences } from '../match-absences/match-absences';
 import { MatchCoach } from '../match-coach/match-coach';
+import { TeamSections } from '../../utils/team-sections';
 import { MatTooltip } from '@angular/material/tooltip';
 
 /**
@@ -45,9 +46,11 @@ export class MatchBench {
     return { name: t.coach.name, photo: t.coach.photo || (current?.name === t.coach.name ? current.photo : null) };
   }
 
-  // Reservas e desfalques fechados por padrão; abrem e fecham os dois times juntos (colunas alinhadas).
-  protected benchOpen = signal(false);
-  protected absencesOpen = signal(false);
+  // Reservas e desfalques fechados por padrão. Lado a lado, abrem os dois times juntos (colunas
+  // alinhadas); um embaixo do outro (celular), só a lista tocada, do time tocado.
+  private host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  protected sections = new TeamSections(() => [...this.host.querySelectorAll<HTMLElement>('.bench-team')]);
+  protected teamIds = computed(() => this.teams().map((t) => t.team.id));
 
   protected tip = playerTip;
   protected ratingClass = ratingClass;

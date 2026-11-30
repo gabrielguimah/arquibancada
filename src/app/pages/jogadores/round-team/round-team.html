@@ -1,4 +1,4 @@
-<app-card class="card" icon="groups" heading="Time da rodada" subtitle="4-3-3 com as melhores notas">
+<app-card class="card" icon="groups" heading="Time da rodada" subtitle="4-3-3 com as melhores notas" [loading]="loading()">
   <!-- No cabeçalho, e não embaixo do campo, para não mudar a altura do card. -->
   <ng-container card-header-end>
     @if (team(); as t) {
@@ -65,15 +65,8 @@
                 @if (isBest(p)) {
                   <span class="star" aria-label="Melhor da rodada"><mat-icon>star</mat-icon></span>
                 }
-                <img
-                  crest
-                  class="badge"
-                  [src]="p.team.logo"
-                  alt=""
-                  width="16"
-                  height="16"
-                  loading="lazy"
-                />
+                <!-- Escudo no círculo branco (o fundo fica em volta: o escudo é centralizado pela diretiva crest). -->
+                <span class="badge"><img crest [src]="p.team.logo" alt="" width="16" height="16" loading="lazy" /></span>
                 <span [class]="ratingClass(p.rating) + ' rating'">{{ ratingLabel(p) }}</span>
               </span>
               <span class="name">{{ shortName(p.player.name) }}</span>

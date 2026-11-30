@@ -1,5 +1,4 @@
 import { Component, computed, input, signal } from '@angular/core';
-import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Team } from '../../../api/api-football';
 import { Crest } from '../../../shared/directives/crest';
@@ -64,7 +63,7 @@ const TIP_ROOM = 320;
  */
 @Component({
   selector: 'app-season-chances',
-  imports: [Card, Collapsible, Crest, FavoriteHeart, MatIcon, MatTooltip],
+  imports: [Card, Collapsible, Crest, FavoriteHeart, MatTooltip],
   templateUrl: './season-chances.html',
   styleUrl: './season-chances.scss',
   // Rolou a página: a lista ficaria solta no lugar antigo.
@@ -80,9 +79,9 @@ export class SeasonChances {
   protected columns = computed(() => COLUMNS.filter((c) => c.key === 'title' || this.zones().has(c.key)));
   protected simulations = formatNumber(SIMULATIONS);
   /** Como as chances são calculadas, no tooltip do ícone de informação do título. */
-  protected aboutChances = computed(
-    () =>
-      `Simulação de ${this.simulations} finais de campeonato com os jogos que faltam${this.live() ? ', atualizada com os placares ao vivo' : ''}.`,
+  /** Como as chances são calculadas, em uma linha (com jogo rolando, avisa que os placares entram). */
+  protected subtitle = computed(
+    () => `${this.simulations} simulações dos jogos que faltam${this.live() ? ', com os placares ao vivo' : ''}`,
   );
   protected format = formatChance;
   protected shown = SHOWN_GAMES;

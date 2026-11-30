@@ -122,10 +122,16 @@ $row-height: 51px;
     position: absolute;
     right: -3px;
     bottom: -3px;
-    padding: 1px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: var(--surface);
-    object-fit: contain;
+
+    img {
+      object-fit: contain;
+    }
   }
 }
 

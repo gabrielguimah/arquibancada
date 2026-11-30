@@ -7,7 +7,7 @@
     <!-- Partidas de hoje (card do site), com as linhas dos jogos. Enquanto não se sabe se há jogo hoje,
          mostra o esqueleto; sem jogo, o card some. -->
     @if (today() === null) {
-      <app-card class="hoje" icon="today" heading="Partidas de hoje" subtitle="Carregando…" [flush]="true" aria-busy="true">
+      <app-card class="hoje" icon="today" heading="Partidas de hoje" [loading]="true" [flush]="true">
         <ul class="fixtures">
           @for (i of [0, 1]; track i) {
             <li><app-fixture-card-skeleton /></li>
@@ -25,7 +25,7 @@
     }
 
     <!-- Jogos da rodada (card do site): o seletor de rodada e os jogos, separados por dia. -->
-    <app-card class="rodada" icon="calendar_month" heading="Jogos da rodada" subtitle="Horário de Brasília" [flush]="true">
+    <app-card class="rodada" icon="calendar_month" heading="Jogos da rodada" subtitle="Horário de Brasília" [loading]="loading()" [flush]="true">
       <!-- Seletor em esqueleto enquanto as partidas carregam (junto com os jogos). -->
       @if (!error() || rounds().length) {
         <app-round-nav
@@ -210,7 +210,7 @@
       </app-card>
     } @else if (!error()) {
       <!-- Esqueleto da classificação: o mesmo título e subtítulo e as mesmas colunas. -->
-      <app-card class="table-card" icon="leaderboard" heading="Classificação" subtitle="Atualizada ao vivo com os placares" [flush]="true">
+      <app-card class="table-card" icon="leaderboard" heading="Classificação" subtitle="Atualizada ao vivo com os placares" [loading]="true" [flush]="true">
       <div class="table-wrap" aria-busy="true" aria-label="Carregando classificação">
         <table aria-hidden="true">
           <thead>

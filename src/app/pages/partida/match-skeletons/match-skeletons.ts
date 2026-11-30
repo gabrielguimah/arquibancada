@@ -17,7 +17,7 @@ const CARD = `
   selector: 'app-timeline-skeleton',
   imports: [Card],
   template: `
-    <app-card icon="history" heading="Lance a lance" subtitle="Gols, cartões e substituições" aria-busy="true">
+    <app-card icon="history" heading="Lance a lance" subtitle="Gols, cartões e substituições" [loading]="true">
       @for (side of rows; track $index) {
         <div class="row" [class.away]="side === 'away'" aria-hidden="true">
           <span class="sk minute"></span>
@@ -70,7 +70,7 @@ export class TimelineSkeleton {
   selector: 'app-stats-skeleton',
   imports: [Card],
   template: `
-    <app-card icon="bar_chart" heading="Estatísticas" subtitle="Comparação entre os times" aria-busy="true">
+    <app-card icon="bar_chart" heading="Estatísticas" subtitle="Comparação entre os times" [loading]="true">
       @for (i of rows; track i) {
         <div class="row" aria-hidden="true">
           <div class="values">
@@ -124,7 +124,7 @@ export class StatsSkeleton {
   selector: 'app-lineups-skeleton',
   imports: [Card],
   template: `
-    <app-card icon="stadium" heading="Escalações" subtitle="Formação, notas e banco" aria-busy="true">
+    <app-card icon="stadium" heading="Escalações" subtitle="Formação, notas e banco" [loading]="true">
       <!-- Como o campo de verdade: no estreito, faixa do mandante, campo e faixa do visitante; no largo,
            as duas faixas lado a lado em cima do campo deitado. -->
       <div class="field" aria-hidden="true">
@@ -301,7 +301,7 @@ export class LineupsSkeleton {}
   imports: [Card],
   template: `
     <!-- O mesmo card do pronto (fechado): ícone, nome, subtítulo e a seta. -->
-    <app-card icon="event_repeat" heading="Últimos 5 jogos" subtitle="Antes desta partida" [collapsible]="true" aria-busy="true">
+    <app-card icon="event_repeat" heading="Últimos 5 jogos" subtitle="Antes desta partida" [collapsible]="true" [loading]="true">
       <div class="teams" aria-hidden="true">
         @for (t of [0, 1]; track t) {
           <div class="team">

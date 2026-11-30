@@ -3,23 +3,10 @@
     class="table-card"
     icon="casino"
     heading="Chances"
-    [subtitle]="simulations + ' simulações dos jogos que faltam'"
+    [subtitle]="subtitle()"
     titleId="chances-titulo"
     [flush]="true"
   >
-    <!-- Como as chances são calculadas: no ícone de informação ao lado do título (toque no celular). -->
-    <mat-icon
-      card-title-end
-      #about="matTooltip"
-      class="info-tip"
-      tabindex="0"
-      role="img"
-      [attr.aria-label]="aboutChances()"
-      [matTooltip]="aboutChances()"
-      matTooltipPosition="below"
-      (click)="about.toggle()"
-      >info</mat-icon
-    >
 
   <div class="table-wrap" (scroll)="hideTip()">
     <table>

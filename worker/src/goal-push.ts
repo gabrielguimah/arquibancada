@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { teamName } from '../../src/app/api/team-names';
-import { GoalAlert, GoalEvent, WatchState, detectGoals, notificationText } from '../../src/app/shared/goal-detect';
-import { LIVE_STATUSES, TZ, dayInBrasilia, fresher } from '../../src/app/shared/fixture-status';
+import { GoalAlert, GoalEvent, WatchState, detectGoals, notificationText } from '../../src/app/shared/utils/goal-detect';
+import { LIVE_STATUSES, TZ, dayInBrasilia, fresher } from '../../src/app/shared/utils/fixture-status';
 import { keyFor } from './cache-key';
 import { PushTarget, Vapid, b64urlDecode, sendPush } from './web-push';
 

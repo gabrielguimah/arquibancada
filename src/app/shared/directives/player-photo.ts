@@ -1,4 +1,5 @@
 import { Directive } from '@angular/core';
+import { retryImage } from '../utils/image-retry';
 
 /**
  * Jogador sem foto: a mesma imagem padrão (silhueta cinza) que a API mostra para quem não tem foto,
@@ -7,8 +8,8 @@ import { Directive } from '@angular/core';
 export const PLAYER_PLACEHOLDER = 'player-placeholder.png';
 
 /**
- * Foto de jogador (`<img playerPhoto>`): se a imagem não existir (404), troca pela imagem padrão em vez
- * do ícone de imagem quebrada.
+ * Foto de jogador (`<img playerPhoto>`): se a imagem não carregar (servidor fora, ou 404) depois de mais
+ * duas tentativas (image-retry), troca pela imagem padrão em vez do ícone de imagem quebrada.
  */
 @Directive({
   selector: 'img[playerPhoto]',
@@ -17,7 +18,18 @@ export const PLAYER_PLACEHOLDER = 'player-placeholder.png';
 export class PlayerPhoto {
   protected fallback(event: Event) {
     const img = event.target as HTMLImageElement;
-    if (!img.src.endsWith(PLAYER_PLACEHOLDER)) img.src = PLAYER_PLACEHOLDER;
+    if (!img.src.endsWith(PLAYER_PLACEHOLDER) && !retryImage(img)) img.src = PLAYER_PLACEHOLDER;
+  }
+}
+
+/** Imagem sem tratamento próprio (ex.: logo do campeonato): só as novas tentativas de image-retry. */
+@Directive({
+  selector: 'img[retry]',
+  host: { '(error)': 'retry($event)' },
+})
+export class RetryImage {
+  protected retry(event: Event) {
+    retryImage(event.target as HTMLImageElement);
   }
 }
 
@@ -92,8 +104,8 @@ export function isApiPlaceholder(img: HTMLImageElement): boolean {
 }
 
 /**
- * Foto de técnico (`<img coachPhoto>`): sem foto, foto quebrada ou uma imagem de "sem foto" da API viram a
- * mesma silhueta cinza dos jogadores sem foto.
+ * Foto de técnico (`<img coachPhoto>`): sem foto, foto quebrada (depois de mais duas tentativas) ou uma
+ * imagem de "sem foto" da API viram a mesma silhueta cinza dos jogadores sem foto.
  */
 @Directive({
   selector: 'img[coachPhoto]',
@@ -102,7 +114,7 @@ export function isApiPlaceholder(img: HTMLImageElement): boolean {
 export class CoachPhoto {
   protected fallback(event: Event) {
     const img = event.target as HTMLImageElement;
-    if (!img.src.endsWith(PLAYER_PLACEHOLDER)) img.src = PLAYER_PLACEHOLDER;
+    if (!img.src.endsWith(PLAYER_PLACEHOLDER) && !retryImage(img)) img.src = PLAYER_PLACEHOLDER;
   }
 
   protected check(event: Event) {

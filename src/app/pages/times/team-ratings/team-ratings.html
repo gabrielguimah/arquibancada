@@ -25,6 +25,7 @@
         icon="shield"
         heading="Times"
         [subtitle]="periodLabel()"
+        [loading]="lines() === null"
         titleId="times-table-title"
         [flush]="true"
       >
@@ -101,7 +102,7 @@
 
   <!-- Coluna ao lado da tabela (no celular, na aba Resumo): os líderes de cada categoria e o time do coração. -->
   <aside class="side" aria-label="Resumo dos times">
-    <app-card class="side-card highlights-card" icon="military_tech" heading="Destaques" [subtitle]="periodLabel()">
+    <app-card class="side-card highlights-card" icon="military_tech" heading="Destaques" [subtitle]="periodLabel()" [loading]="highlights() === null">
       <ul class="highlights" [attr.aria-busy]="highlights() === null">
         @if (highlights(); as list) {
           @for (h of list; track h.label) {
@@ -133,7 +134,7 @@
       </ul>
     </app-card>
 
-    <app-card class="side-card fav-card" icon="favorite" heading="Seu time do coração" [subtitle]="favSubtitle()">
+    <app-card class="side-card fav-card" icon="favorite" heading="Seu time do coração" [subtitle]="favSubtitle()" [loading]="!!favorite.team() && !favoriteCard()">
       @if (!favorite.team()) {
         <!-- Sem time: convite no meio do card (o card acompanha a altura da tabela). -->
         <div class="fav-empty">
