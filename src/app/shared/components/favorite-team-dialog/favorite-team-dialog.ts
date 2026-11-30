@@ -52,7 +52,8 @@ export function openFavoriteTeamDialog(injector: Injector) {
   return injector.get(MatDialog).open(FavoriteTeamDialog, {
     panelClass: 'favorite-dialog',
     width: '800px',
-    maxWidth: 'calc(100vw - 32px)',
+    // No celular, só 8 px de cada lado: mais espaço para os nomes nas duas colunas.
+    maxWidth: 'calc(100vw - 16px)',
     maxHeight: 'calc(100dvh - 48px)',
     autoFocus: 'dialog',
     ariaLabelledBy: 'favorite-title',
