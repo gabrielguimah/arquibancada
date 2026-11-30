@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { ApiFootball, PlayerGame, PlayerProfile, PlayerRow, PlayerStats } from '../../api/api-football';
+import { ApiFootball, PlayerGame, PlayerProfile, PlayerRow, PlayerStats, Transfer } from '../../api/api-football';
 import { Jogador } from './jogador';
 
 const fla = { id: 127, name: 'Flamengo', logo: '' };
@@ -83,6 +83,12 @@ const profile: PlayerProfile = {
   photo: '',
 };
 
+const fiorentina = { id: 502, name: 'Fiorentina', logo: '' };
+const transfers: Transfer[] = [
+  { date: '2019-08-01', type: '€ 11M', from: { id: 124, name: 'Fluminense', logo: '' }, to: fiorentina },
+  { date: '2020-01-31', type: 'Loan', from: fiorentina, to: fla },
+];
+
 function render(id: number, games: PlayerGame[]) {
   TestBed.configureTestingModule({
     imports: [Jogador],
@@ -91,7 +97,12 @@ function render(id: number, games: PlayerGame[]) {
       { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: String(id) })) } },
       {
         provide: ApiFootball,
-        useValue: { playerStats: () => of(stats), playerGames: () => of(games), playerProfile: () => of(id === 9 ? profile : null) },
+        useValue: {
+          playerStats: () => of(stats),
+          playerGames: () => of(games),
+          playerProfile: () => of(id === 9 ? profile : null),
+          playerTransfers: () => of(id === 9 ? transfers : []),
+        },
       },
     ],
   });
@@ -127,6 +138,18 @@ describe('Página do jogador', () => {
     expect(lines[1].textContent).toContain('Fora');
     const goals = [...el.querySelectorAll('app-rank-list li')].find((li) => li.querySelector('.label')?.textContent?.trim() === 'Gols marcados');
     expect(goals?.querySelector('.rank')?.textContent?.trim()).toBe('1º');
+  });
+
+  it('carreira: tabela das transferências, da mais recente à mais antiga, com o tipo e o valor em colunas separadas; só os times do Brasileirão têm link', () => {
+    const el = render(9, [game(1, 3)]);
+    const items = [...el.querySelectorAll('.transfers tbody tr')];
+    expect(items.map((tr) => tr.querySelector('.date .day')?.textContent?.trim())).toEqual(['31/01/2020', '01/08/2019']);
+    // Tipo e valor em colunas separadas (empréstimo sem valor: só a tag).
+    const cols = (tr: Element) => [...tr.querySelectorAll('td.value-col')].map((td) => td.textContent?.trim());
+    expect(cols(items[0])).toEqual(['Empréstimo', '–']);
+    expect(cols(items[1])).toEqual(['Transferência', '€ 11 mi']);
+    // Flamengo está na tabela do Brasileirão (link); Fiorentina e Fluminense (fora da tabela do teste), não.
+    expect([...items[0].querySelectorAll('.club-link')].map((c) => c.getAttribute('href'))).toEqual([null, '/times/127']);
   });
 
   it('jogador sem jogos no campeonato: aviso', () => {

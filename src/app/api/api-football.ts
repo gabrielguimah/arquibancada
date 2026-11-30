@@ -301,6 +301,20 @@ export interface PlayerGame {
 }
 
 /** Cadastro do jogador (`players?id=`): nome completo, idade, nacionalidade, altura. */
+/** Transferência do jogador (aba Carreira): de que time saiu, para qual foi, quando e como. */
+export interface Transfer {
+  /** AAAA-MM-DD. */
+  date: string;
+  /** Como a API escreve: "Loan", "Free", "Back from Loan", "€ 15M", "N/A"… (`null` se não disser). */
+  type: string | null;
+  from: Team;
+  to: Team;
+}
+
+interface ApiTransfers {
+  transfers: Array<{ date: string; type: string | null; teams: { in: Team; out: Team } }>;
+}
+
 export interface PlayerProfile {
   id: number;
   name: string;
@@ -466,6 +480,16 @@ export class ApiFootball {
     return this.get<Array<{ player: PlayerProfile }>>('players', { id }).pipe(
       map((r) => r[0]?.player ?? null),
       catchError(() => of(null)),
+    );
+  }
+
+  /** Transferências do jogador ao longo da carreira, como a API manda (a ordem e as repetições são tratadas na página). */
+  playerTransfers(id: number): Observable<Transfer[]> {
+    // Sem liga e temporada: a API recusa `transfers` com outros parâmetros além do jogador (ou do time).
+    return this.http.get<ApiResponse<ApiTransfers[]>>(`${API_URL}/transfers`, { params: { player: id } }).pipe(
+      map((r) =>
+        (r.response[0]?.transfers ?? []).map((t) => ({ date: t.date, type: t.type, from: rename(t.teams.out), to: rename(t.teams.in) })),
+      ),
     );
   }
 

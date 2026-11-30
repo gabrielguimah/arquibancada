@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
@@ -25,10 +26,11 @@ import { playerName } from '../../shared/utils/player-name';
 import { formatRating, ratingClass } from '../../shared/utils/rating';
 import { RatingChart } from './rating-chart/rating-chart';
 import { SectionDef, sectionRows, sectionsFor } from './utils/player-sections';
+import { transferLines } from './utils/transfers';
 
-const GAMES_PAGE = 10;
+const GAMES_PAGE = 5;
 
-type Section = 'jogos' | 'estatisticas';
+type Section = 'jogos' | 'estatisticas' | 'carreira';
 
 const POSITIONS: Record<string, string> = { G: 'Goleiro', D: 'Defensor', M: 'Meio-campista', F: 'Atacante' };
 
@@ -46,12 +48,13 @@ interface GameLine {
 
 /**
  * Página de um jogador (`/jogadores/:id`): foto, clube, posição, idade e país; os números da temporada
- * (somados jogo a jogo no Worker); a nota em cada jogo; a lista dos jogos (cada um leva à partida); e as
- * estatísticas por grupo, com a posição dele entre os regulares. No celular, em abas (Jogos, Estatísticas).
+ * (somados jogo a jogo no Worker); a lista dos jogos (cada um leva à partida), 5 por página, com a nota em
+ * cada jogo embaixo; as estatísticas por grupo, com a posição dele entre os regulares; e a carreira (as
+ * transferências, numa tabela). No celular, em abas (Jogos, Estatísticas, Carreira).
  */
 @Component({
   selector: 'app-jogador',
-  imports: [Card, Crest, FiltersPanel, FormChip, MatIcon, MatTooltip, Notice, Pager, PlayerPhoto, RankList, RetryImage, RatingChart, RouterLink, SectionTabs, ToggleGroup],
+  imports: [Card, Crest, FiltersPanel, FormChip, MatIcon, MatTooltip, NgTemplateOutlet, Notice, Pager, PlayerPhoto, RankList, RetryImage, RatingChart, RouterLink, SectionTabs, ToggleGroup],
   templateUrl: './jogador.html',
   styleUrl: './jogador.scss',
 })
@@ -72,10 +75,27 @@ export class Jogador {
     initialValue: undefined,
   });
 
+  /** Carreira: transferências, da mais recente à mais antiga; `undefined` carregando, `null` se falhou. */
+  protected transfers = toSignal(
+    this.id$.pipe(
+      switchMap((id) =>
+        this.api.playerTransfers(id).pipe(
+          map(transferLines),
+          catchError(() => of(null)),
+          startWith(undefined),
+        ),
+      ),
+    ),
+    { initialValue: undefined },
+  );
+  /** Times do Brasileirão (os da tabela de jogadores): só eles têm página para o link da carreira levar. */
+  protected leagueTeams = computed(() => new Set(this.stats()?.players.map((p) => p.team.id)));
+
   protected section = signal<Section>('jogos');
   protected sections: TabOption<Section>[] = [
     { id: 'jogos', label: 'Jogos' },
     { id: 'estatisticas', label: 'Estatísticas' },
+    { id: 'carreira', label: 'Carreira' },
   ];
 
   protected mode = signal<Accumulation>('total');

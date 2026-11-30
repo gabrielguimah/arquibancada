@@ -143,23 +143,37 @@ $muted: var(--muted);
   display: none;
 }
 
-// Computador: nota jogo a jogo e a lista de jogos à esquerda; estatísticas à direita.
+// Computador: a lista de jogos, as notas e, embaixo, a carreira (tabela larga) à esquerda; estatísticas à
+// direita.
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-areas:
+    'jogos estatisticas'
+    'carreira estatisticas';
+  grid-template-rows: auto 1fr;
   gap: 20px;
   align-items: start;
   margin-top: 20px;
+}
+
+.col-jogos {
+  grid-area: jogos;
+}
+
+.col-estatisticas {
+  grid-area: estatisticas;
+  gap: 12px;
+}
+
+.col-carreira {
+  grid-area: carreira;
 }
 
 .col {
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-
-.col-estatisticas {
-  gap: 12px;
 }
 
 // Filtro do acumulado: na largura da coluna (no celular, uma opção embaixo da outra só se não couber).
@@ -182,8 +196,9 @@ $muted: var(--muted);
     gap: 12px;
   }
 
-  .page[data-section='jogos'] .col-estatisticas,
-  .page[data-section='estatisticas'] .col-jogos {
+  .page[data-section='jogos'] .col:not(.col-jogos),
+  .page[data-section='estatisticas'] .col:not(.col-estatisticas),
+  .page[data-section='carreira'] .col:not(.col-carreira) {
     display: none;
   }
 }
@@ -300,8 +315,135 @@ a.line {
   padding: 0 16px 14px;
 }
 
+// Paginação no rodapé, com o mesmo respiro dos quadros da página de jogadores (6 px acima, 8 px até a borda).
 .pager {
-  padding: 8px 0 12px;
+  display: block;
+  padding: 6px 16px 8px;
+}
+
+/* Carreira: tabela das transferências (como as outras tabelas do site; no celular, rola para o lado). */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.transfers {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 8px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+
+    &:first-child {
+      padding-left: 16px;
+    }
+
+    &:last-child {
+      padding-right: 16px;
+    }
+  }
+
+  thead th {
+    padding-top: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: $muted;
+    vertical-align: bottom;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr {
+    height: 41px;
+  }
+}
+
+// Data presa à esquerda ao rolar a tabela para o lado (celular), como o nome na tabela de jogadores.
+.transfers th:first-child,
+.transfers td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.date {
+  font-weight: 600;
+}
+
+.fee {
+  font-weight: 700;
+}
+
+// Como foi (transferência, empréstimo, fim de empréstimo, custo zero, troca), numa tag.
+.tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--button-bg);
+  color: var(--button-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.none {
+  color: $muted;
+}
+
+
+.club-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+
+  img {
+    flex: none;
+    object-fit: contain;
+  }
+}
+
+.sk-club {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sk-tdate {
+  display: block;
+  width: 72px;
+  height: 12px;
+}
+
+.sk-tcrest {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.sk-tname {
+  width: 80px;
+  height: 12px;
+}
+
+.sk-tfee {
+  display: block;
+  width: 56px;
+  height: 12px;
+}
+
+.sk-ttype {
+  display: block;
+  width: 70px;
+  height: 16px;
+  border-radius: 999px;
 }
 
 /* Estatísticas */

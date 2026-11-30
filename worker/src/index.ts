@@ -136,6 +136,8 @@ const ROUTES: Record<string, number | ((body: ApiBody, key: string) => number)> 
   injuries: injuriesTtl,
   // Técnicos de um time (com a carreira): muda raramente.
   coachs: 24 * 3600,
+  // Transferências de um jogador (aba Carreira da página do jogador): muda raramente.
+  transfers: 24 * 3600,
 };
 
 interface ApiBody {

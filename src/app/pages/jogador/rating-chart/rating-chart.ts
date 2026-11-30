@@ -84,15 +84,6 @@ export class RatingChart {
       .filter(({ i }) => (last - i) % every === 0);
   });
 
-  protected subtitle = computed(() => {
-    const rated = this.ordered().filter((g) => g.rating !== null);
-    if (!rated.length) return 'Notas em cada jogo';
-    const ratings = rated.map((g) => g.rating!);
-    const minutes = rated.reduce((t, g) => t + g.minutes, 0);
-    const average = rated.reduce((t, g) => t + g.rating! * g.minutes, 0) / minutes;
-    return `Notas em cada jogo · média ${formatRating(average)}, melhor ${formatRating(Math.max(...ratings))}`;
-  });
-
   /** Jogo em foco (mouse, dedo ou teclado): barra em destaque e a caixinha com o jogo. */
   protected focused = signal<number | null>(null);
   protected focusBar = computed(() => {

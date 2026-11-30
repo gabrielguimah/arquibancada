@@ -81,8 +81,6 @@
 
     <div class="grid">
       <div class="col col-jogos">
-        <app-rating-chart [games]="games() === undefined ? null : (games() ?? [])" />
-
         <app-card class="games" icon="sports_soccer" heading="Jogos" subtitle="Do mais recente ao mais antigo" [loading]="games() === undefined" [flush]="true">
           @if (games() === null) {
             <app-notice class="message" kind="error">Não foi possível carregar os jogos.</app-notice>
@@ -146,6 +144,8 @@
             </ul>
           }
         </app-card>
+        <!-- Nota em cada jogo, embaixo da lista de jogos. -->
+        <app-rating-chart [games]="games() === undefined ? null : (games() ?? [])" />
       </div>
 
       <div class="col col-estatisticas">
@@ -166,6 +166,91 @@
           <app-rank-list [ranks]="groupRows()" [rows]="5" />
         </app-card>
       </div>
+
+      <div class="col col-carreira">
+        <app-card class="career" icon="swap_horiz" heading="Carreira" subtitle="Transferências, da mais recente à mais antiga" [loading]="transfers() === undefined" [flush]="true">
+          @if (transfers() === null) {
+            <app-notice class="message" kind="error">Não foi possível carregar as transferências.</app-notice>
+          } @else if (transfers(); as list) {
+            @if (list.length) {
+              <div class="table-wrap">
+                <table class="transfers">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Saiu de</th>
+                      <th>Foi para</th>
+                      <th class="value-col">Tipo</th>
+                      <th class="value-col">Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (t of list; track t.key) {
+                      <tr>
+                        <td class="date"><span class="day">{{ t.date }}</span></td>
+                        <td><ng-container [ngTemplateOutlet]="club" [ngTemplateOutletContext]="{ $implicit: t.from }" /></td>
+                        <td><ng-container [ngTemplateOutlet]="club" [ngTemplateOutletContext]="{ $implicit: t.to }" /></td>
+                        <td class="value-col">
+                          @if (t.tag) {
+                            <span class="tag">{{ t.tag }}</span>
+                          } @else {
+                            <span class="none">–</span>
+                          }
+                        </td>
+                        <td class="value-col">
+                          @if (t.fee) {
+                            <span class="fee">{{ t.fee }}</span>
+                          } @else {
+                            <span class="none">–</span>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <app-notice class="message">Nenhuma transferência registrada.</app-notice>
+            }
+          } @else {
+            <div class="table-wrap" aria-hidden="true">
+              <table class="transfers">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Saiu de</th>
+                    <th>Foi para</th>
+                    <th class="value-col">Tipo</th>
+                    <th class="value-col">Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (i of [0, 1, 2, 3]; track i) {
+                    <tr>
+                      <td><span class="sk sk-tdate"></span></td>
+                      <td><span class="sk-club"><span class="sk sk-tcrest"></span><span class="sk sk-tname"></span></span></td>
+                      <td><span class="sk-club"><span class="sk sk-tcrest"></span><span class="sk sk-tname"></span></span></td>
+                      <td class="value-col"><span class="sk sk-ttype"></span></td>
+                      <td class="value-col"><span class="sk sk-tfee"></span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </app-card>
+      </div>
     </div>
   }
 </div>
+
+<!-- Time na tabela da carreira: escudo e nome; os do Brasileirão levam à página do time. -->
+<ng-template #club let-team>
+  @if (leagueTeams().has(team.id)) {
+    <a class="club-link team-link" [routerLink]="['/times', team.id]">
+      <img crest [src]="team.logo" alt="" width="20" height="20" loading="lazy" />{{ team.name }}
+    </a>
+  } @else {
+    <span class="club-link"><img crest [src]="team.logo" alt="" width="20" height="20" loading="lazy" />{{ team.name }}</span>
+  }
+</ng-template>
