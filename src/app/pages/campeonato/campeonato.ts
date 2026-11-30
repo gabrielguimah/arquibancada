@@ -4,6 +4,7 @@ import { ApiFootball, Fixture, FormMatch, Standing, Team } from '../../api/api-f
 import { Crest } from '../../shared/directives/crest';
 import { FormChip } from '../../shared/components/form-chip/form-chip';
 import { Card } from '../../shared/components/card/card';
+import { Zone, positionZones as zonesByPosition } from '../../shared/utils/zones';
 import { Collapsible } from '../../shared/components/collapsible/collapsible';
 import { SectionTabs, TabOption } from '../../shared/components/section-tabs/section-tabs';
 import { ToggleGroup, ToggleOption } from '../../shared/components/toggle-group/toggle-group';
@@ -19,12 +20,11 @@ import type { ChanceRow, UpcomingGame } from './season-chances/season-chances';
 import { SeasonChances } from './season-chances/season-chances';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Notice } from '../../shared/components/notice/notice';
+import { RouterLink } from '@angular/router';
 
 // Jogos encerrados: os eventos deles (cartões) vêm de uma busca própria, com cache longo no Worker.
 // Os jogos ao vivo vêm de LiveFixtures, compartilhado com os avisos de gol.
 
-// Jogo encerrado há menos que isso pode ainda não estar na classificação da API (ela demora a atualizar).
-const STANDINGS_LAG_MS = 6 * 3600_000;
 
 // Intervalo de atualização das listas: com jogo rolando, 1 min (o Worker guarda as listas por 1 min;
 // placar, relógio e cartões ao vivo chegam a cada 15 s por LiveFixtures). Sem jogo, 5 min.
@@ -34,11 +34,6 @@ const REFRESH_IDLE_MS = 5 * 60_000;
 interface FixtureDay {
   label: string;
   fixtures: Fixture[];
-}
-
-interface Zone {
-  id: string;
-  label: string;
 }
 
 interface StandingGroup {
@@ -73,6 +68,7 @@ interface FormTip {
 @Component({
   selector: 'app-campeonato',
   imports: [
+    RouterLink,
     Notice,
     Card,
     Collapsible,
@@ -283,14 +279,11 @@ export class Campeonato {
 
   protected standingGroups = computed<StandingGroup[]>(() => {
     const groups: StandingGroup[] = [];
-    let continental = true;
-    for (const s of this.liveTable()) {
-      let zone = zoneOf(s);
-      // Vagas continentais só no bloco do topo. A API marca também quem se classificou por fora (ex.:
-      // campeão de copa no meio da tabela), mas a zona vai com a posição, não com o time: na tabela ao
-      // vivo, ela passaria para quem ocupasse aquela posição.
-      if (!zone || !CONTINENTAL.has(zone.id)) continental = false;
-      else if (!continental) zone = null;
+    // Zona de cada posição (vagas continentais só no bloco do topo; ver shared/utils/zones).
+    const table = this.liveTable();
+    const zones = zonesByPosition(table);
+    for (const [i, s] of table.entries()) {
+      const zone = zones[i];
       const last = groups.at(-1);
       if (last && last.zone?.id === zone?.id) last.rows.push(s);
       else groups.push({ zone, rows: [s] });
@@ -363,7 +356,7 @@ export class Campeonato {
           this.nextRoundStart.set(
             nextStarts.length ? nextStarts[Math.floor(nextStarts.length / 2)] : null,
           );
-          this.loadSeasonFinished([...fixtures, ...today]);
+          this.loadSeasonFinished();
           this.loadRemaining();
           this.error.set(null);
           this.loading.set(false);
@@ -380,20 +373,12 @@ export class Campeonato {
   }
 
   /**
-   * Só com jogo rolando ou encerrado há pouco a classificação ao vivo precisa saber quais jogos a API
-   * já contou; fora disso, não baixa a lista da temporada. Se a busca falhar, conta só os em andamento.
+   * Lista dos jogos encerrados da temporada: a classificação ao vivo compara com ela para saber quais a
+   * API já contou. Sempre baixada (cerca de 17 KB comprimida, com cache): a API chega a levar mais de um
+   * dia para contar um jogo (Corinthians x Grêmio, 29/11/2026, ainda fora no dia seguinte), então não dá
+   * para olhar só os jogos rolando ou recém-acabados. Se a busca falhar, conta só os em andamento.
    */
-  private loadSeasonFinished(fixtures: Fixture[]) {
-    const now = Date.now();
-    const recent = this.withLive(fixtures).some(
-      (f) =>
-        isLive(f) ||
-        (FINISHED.has(f.fixture.status.short) && now - f.fixture.timestamp * 1000 < STANDINGS_LAG_MS),
-    );
-    if (!recent) {
-      this.seasonFinished.set(null);
-      return;
-    }
+  private loadSeasonFinished() {
     this.api
       .finishedFixtures()
       .pipe(catchError(() => of(null)))
@@ -574,14 +559,3 @@ function remainingFraction(f: Fixture): number {
   return Math.max(0, Math.min(1, (90 - (elapsed ?? 0)) / 90));
 }
 
-const CONTINENTAL = new Set(['libertadores', 'pre-libertadores', 'sulamericana']);
-
-function zoneOf(s: Standing): Zone | null {
-  const d = s.description ?? '';
-  if (d.includes('Libertadores') && d.includes('Qualification'))
-    return { id: 'pre-libertadores', label: 'Pré-Libertadores' };
-  if (d.includes('Libertadores')) return { id: 'libertadores', label: 'Libertadores' };
-  if (d.includes('Sudamericana')) return { id: 'sulamericana', label: 'Sul-Americana' };
-  if (d.includes('Relegation')) return { id: 'rebaixamento', label: 'Rebaixamento' };
-  return null;
-}

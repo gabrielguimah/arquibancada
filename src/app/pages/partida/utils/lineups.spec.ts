@@ -4,7 +4,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { Fixture, FixtureEvent, LineupPlayer } from '../../../api/api-football';
-import { LineupSpot, lineups, pitchPositions, shortName } from './lineups';
+import { LineupSpot, lineups, pitchPositions } from './lineups';
 import { MatchLineups } from '../match-lineups/match-lineups';
 import { PLAYER_PLACEHOLDER } from '../../../shared/directives/player-photo';
 
@@ -242,13 +242,6 @@ describe('Escalações', () => {
     const five = Array.from({ length: 5 }, (_, i) => ({ id: i }) as LineupSpot);
     const ys = pitchPositions([[five[0]], five])[1].map((p) => p.y);
     [0.1, 0.3, 0.5, 0.7, 0.9].forEach((y, i) => expect(ys[i]).toBeCloseTo(y, 5));
-  });
-
-  it('abrevia o primeiro nome; já abreviado ou nome de uma palavra fica como está', () => {
-    expect(shortName('Carlos Miguel')).toBe('C. Miguel');
-    expect(shortName('Giorgian de Arrascaeta')).toBe('G. de Arrascaeta');
-    expect(shortName('N. Ferraresi')).toBe('N. Ferraresi');
-    expect(shortName('Marçal')).toBe('Marçal');
   });
 
   it('sem escalação divulgada, não monta nada', () => {

@@ -9,6 +9,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/times/times').then((m) => m.Times),
     title: 'Times · Arquibancada',
   },
+  // Página de um time (escudos e nomes dos times levam a ela). Dentro de /times: a aba Times fica marcada.
+  {
+    path: 'times/:id',
+    loadComponent: () => import('./pages/time/time').then((m) => m.Time),
+    title: 'Time · Arquibancada',
+  },
   {
     path: 'jogadores',
     loadComponent: () => import('./pages/jogadores/jogadores').then((m) => m.Jogadores),

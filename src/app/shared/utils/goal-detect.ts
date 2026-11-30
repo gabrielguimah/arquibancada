@@ -1,6 +1,7 @@
 // Regras dos avisos de gol, usadas pelo site (GoalNotifier) e pelo Worker (push). Sem Angular: o Worker
 // importa este arquivo. Assim os dois avisam os mesmos lances, com o mesmo id (a `tag` da notificação),
 // e um mesmo gol nunca vira duas notificações.
+import { playerName } from './player-name';
 
 export interface GoalEvent {
   time: { elapsed: number | null; extra: number | null };
@@ -119,11 +120,11 @@ export function notificationText(
 ): { title: string; body: string } {
   const score = `${names.home} ${goals.home ?? 0} × ${goals.away ?? 0} ${names.away}`;
   const extra = a.event.detail === 'Penalty' ? ' (pênalti)' : a.event.detail === 'Own Goal' ? ' (contra)' : '';
-  const who = `${a.event.player.name ?? ''} ${minuteLabel(a.event)}${extra}`.trim();
+  const who = `${playerName(a.event.player.name) ?? ''} ${minuteLabel(a.event)}${extra}`.trim();
   if (a.type === 'cancelled') {
     return { title: `🚫 ${score}`, body: [`Gol anulado do ${names.team} — ${who}`, `Anulado pelo VAR${a.reason ? `: ${a.reason}` : ''}`].join('\n') };
   }
-  const assist = a.event.assist.name ? `Assistência: ${a.event.assist.name}` : '';
+  const assist = a.event.assist.name ? `Assistência: ${playerName(a.event.assist.name)}` : '';
   return { title: `⚽ ${score}`, body: [`Gol do ${names.team}! ${who}`, assist].filter(Boolean).join('\n') };
 }
 

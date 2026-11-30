@@ -37,8 +37,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-// Ranking de notas: a API não tem um pronto, então o Worker percorre as páginas de `players`
-// em segundo plano (alarme do Durable Object) e monta o ranking a partir das médias da temporada.
+// Ranking de notas: a API não tem um pronto. Sai da soma jogo a jogo dos jogos encerrados (a mesma da
+// tabela de jogadores: nota média com peso pelos minutos). Enquanto ela não existe, o Worker percorre as
+// páginas de `players` em segundo plano (alarme do Durable Object) e monta pelas médias da temporada.
 const TOP_RATED_PATH = 'players/toprated';
 const TOP_RATED_TTL = 6 * 3600;
 const TOP_RATED_SIZE = 20;
@@ -48,10 +49,15 @@ const CRAWL_GAP_MS = 2000;
 // Só entra no ranking quem jogou ao menos esta fração das partidas do jogador com mais jogos.
 const TOP_RATED_MIN_APPEARANCES = 0.5;
 
-// Tabela de jogadores (grade da página de estatísticas): números de cada jogador na temporada,
-// montados a partir das mesmas páginas de `players` do ranking de notas.
+// Tabela de jogadores (grade da página de estatísticas): números de cada jogador na temporada, somados
+// jogo a jogo dos detalhes dos jogos encerrados (os mesmos da artilharia). Os números da temporada da API
+// (páginas de `players`) levam dias para mudar e nem tinham quem estreou na rodada (Andrew, goleiro do
+// Flamengo, 90 min em 29/11/2026); ficam só de reserva, enquanto a soma jogo a jogo não fica pronta.
 const PLAYER_STATS_PATH = 'players/stats';
 const PLAYER_STATS_VERSION = 1;
+const PLAYER_TOTALS_VERSION = 1;
+// No navegador: o site pega a tabela nova logo depois de acabar um jogo.
+const PLAYER_STATS_BROWSER_TTL = 300;
 
 // Estatísticas dos times (a API não tem um ranking pronto). A nota média da temporada sai das mesmas
 // páginas de `players` do ranking de jogadores; o resto (e a nota das últimas 5) sai dos detalhes de
@@ -211,16 +217,21 @@ interface FixtureDetail {
     players: Array<{
       player: { id: number; name: string; photo: string };
       statistics: Array<{
-        games: { minutes: number | null; rating: string | null; position?: string | null };
-        passes: { key: number | null };
-        tackles: { total: number | null; interceptions: number | null };
-        dribbles: { success: number | null };
-        penalty: { scored: number | null; commited: number | null };
-        goals?: { total: number | null; assists: number | null };
+        games: { minutes: number | null; rating: string | null; position?: string | null; substitute?: boolean };
+        shots?: { total: number | null; on: number | null };
+        // `accuracy` aqui é o número de passes certos (texto), não a porcentagem da temporada.
+        passes: { total?: number | null; key: number | null; accuracy?: string | number | null };
+        tackles: { total: number | null; blocks?: number | null; interceptions: number | null };
+        duels?: { total: number | null; won: number | null };
+        dribbles: { attempts?: number | null; success: number | null };
+        fouls?: { drawn: number | null; committed: number | null };
+        penalty: { won?: number | null; scored: number | null; missed?: number | null; saved?: number | null; commited: number | null };
+        goals?: { total: number | null; assists: number | null; saves?: number | null };
         cards?: { yellow: number | null; red: number | null };
       }>;
     }>;
   }>;
+  events?: Array<{ time: { elapsed: number | null; extra: number | null }; team: { id: number }; type: string; detail: string }>;
 }
 
 /** Números de um time em uma partida (ou somados em várias). Os nomes são os do site. */
@@ -454,46 +465,122 @@ function seasonFinishedKey(season: string): string {
   return `fixtures?league=${BRASILEIRAO}&season=${season}&status=FT-AET-PEN`;
 }
 
+function playerTotalsKey(season: string): string {
+  return `${PLAYER_STATS_PATH}/games?league=${BRASILEIRAO}&season=${season}&v=${PLAYER_TOTALS_VERSION}`;
+}
+
 function leadersKey(season: string): string {
   return `${LEADERS_PATH}?league=${BRASILEIRAO}&season=${season}&v=${LEADERS_VERSION}`;
 }
 
-/** Números de um jogador somados jogo a jogo (artilharia e assistências). */
-interface LeaderTotals {
+/** Números de um jogador somados jogo a jogo (tabela de jogadores, artilharia e assistências). */
+interface PlayerTotals {
   player: { id: number; name: string; photo: string };
   /** Time do jogo mais recente (quem trocou de clube no campeonato aparece no atual). */
   team: TeamRef;
   lastPlayed: number;
+  /** Jogos em cada posição (G, D, M, F): a posição do jogador é a mais frequente. */
+  positions: Record<string, number>;
   games: number;
   minutes: number;
+  /** Soma de nota × minutos e os minutos com nota (média com peso pelos minutos). */
+  ratingSum: number;
+  ratedMinutes: number;
   goals: number;
   assists: number;
   penalties: number;
+  shots: number;
+  shotsOn: number;
+  passes: number;
+  passesAccurate: number;
+  keyPasses: number;
+  tackles: number;
+  interceptions: number;
+  blocks: number;
+  duels: number;
+  duelsWon: number;
+  dribbles: number;
+  dribblesWon: number;
+  foulsDrawn: number;
+  foulsCommitted: number;
+  yellowCards: number;
+  redCards: number;
+  penaltiesMissed: number;
+  penaltiesWon: number;
+  penaltiesCommitted: number;
+  saves: number;
+  goalsConceded: number;
+  penaltiesSaved: number;
 }
 
-/** Soma os números de cada jogador de um jogo encerrado (quem entrou em campo). */
-function addLeaderTotals(totals: Map<number, LeaderTotals>, f: FixtureDetail) {
+/**
+ * Soma os números de cada jogador de um jogo encerrado (quem entrou em campo). Os gols sofridos do
+ * goleiro não vêm no jogo (`conceded` nulo): saem dos gols do adversário (o time do lance é quem fez o
+ * gol, também no gol contra). Sem troca de goleiro, todos são do titular; com troca, o titular fica com os
+ * do minuto em que saiu para trás (o minuto do lance, sem os acréscimos: 45+2 ainda é dele) e quem entrou,
+ * com os de depois.
+ */
+function addPlayerTotals(totals: Map<number, PlayerTotals>, f: FixtureDetail) {
+  const goalsAgainst = (teamId: number) =>
+    (f.events ?? []).filter((e) => e.type === 'Goal' && e.detail !== 'Missed Penalty' && e.team.id !== teamId).map((e) => e.time.elapsed ?? 0);
   for (const side of f.players ?? []) {
     const team = side.team.id === f.teams.home.id ? f.teams.home : f.teams.away;
+    const against = goalsAgainst(team.id);
+    const starterKeeper = side.players.find((p) => p.statistics[0]?.games.position === 'G' && !p.statistics[0].games.substitute);
+    const keeperOut = starterKeeper?.statistics[0].games.minutes ?? 0;
+    const keeperChanged = side.players.some(
+      (p) => p.statistics[0]?.games.position === 'G' && p.statistics[0].games.substitute && (p.statistics[0].games.minutes ?? 0) > 0,
+    );
     for (const p of side.players) {
       const stat = p.statistics[0];
       const minutes = stat?.games.minutes ?? 0;
       if (!stat || minutes <= 0) continue;
-      const t = totals.get(p.player.id) ?? {
-        player: { id: p.player.id, name: playerName(p.player), photo: p.player.photo },
-        team: { id: team.id, name: team.name, logo: team.logo },
-        lastPlayed: 0,
-        games: 0,
-        minutes: 0,
-        goals: 0,
-        assists: 0,
-        penalties: 0,
-      };
+      const t =
+        totals.get(p.player.id) ??
+        ({
+          player: { id: p.player.id, name: playerName(p.player), photo: p.player.photo },
+          team: { id: team.id, name: team.name, logo: team.logo },
+          lastPlayed: 0,
+          positions: {},
+          ...Object.fromEntries(PLAYER_TOTAL_FIELDS.map((k) => [k, 0])),
+        } as PlayerTotals);
+      const rating = Number(stat.games.rating);
+      const position = stat.games.position ?? '';
+      t.positions[position] = (t.positions[position] ?? 0) + 1;
       t.games += 1;
       t.minutes += minutes;
+      if (rating > 0) {
+        t.ratingSum += rating * minutes;
+        t.ratedMinutes += minutes;
+      }
       t.goals += stat.goals?.total ?? 0;
       t.assists += stat.goals?.assists ?? 0;
       t.penalties += stat.penalty.scored ?? 0;
+      t.shots += stat.shots?.total ?? 0;
+      t.shotsOn += stat.shots?.on ?? 0;
+      t.passes += stat.passes.total ?? 0;
+      t.passesAccurate += Number(stat.passes.accuracy ?? 0) || 0;
+      t.keyPasses += stat.passes.key ?? 0;
+      t.tackles += stat.tackles.total ?? 0;
+      t.interceptions += stat.tackles.interceptions ?? 0;
+      t.blocks += stat.tackles.blocks ?? 0;
+      t.duels += stat.duels?.total ?? 0;
+      t.duelsWon += stat.duels?.won ?? 0;
+      t.dribbles += stat.dribbles.attempts ?? 0;
+      t.dribblesWon += stat.dribbles.success ?? 0;
+      t.foulsDrawn += stat.fouls?.drawn ?? 0;
+      t.foulsCommitted += stat.fouls?.committed ?? 0;
+      t.yellowCards += stat.cards?.yellow ?? 0;
+      t.redCards += stat.cards?.red ?? 0;
+      t.penaltiesMissed += stat.penalty.missed ?? 0;
+      t.penaltiesWon += stat.penalty.won ?? 0;
+      t.penaltiesCommitted += stat.penalty.commited ?? 0;
+      t.saves += stat.goals?.saves ?? 0;
+      t.penaltiesSaved += stat.penalty.saved ?? 0;
+      if (position === 'G') {
+        const onPitch = stat.games.substitute ? (m: number) => m > keeperOut : (m: number) => !keeperChanged || m <= keeperOut;
+        t.goalsConceded += against.filter(onPitch).length;
+      }
       if (f.fixture.timestamp > t.lastPlayed) {
         t.lastPlayed = f.fixture.timestamp;
         t.team = { id: team.id, name: team.name, logo: team.logo };
@@ -503,11 +590,59 @@ function addLeaderTotals(totals: Map<number, LeaderTotals>, f: FixtureDetail) {
   }
 }
 
+/** Campos numéricos somados de PlayerTotals (começam em 0). */
+const PLAYER_TOTAL_FIELDS = [
+  'games', 'minutes', 'ratingSum', 'ratedMinutes', 'goals', 'assists', 'penalties', 'shots', 'shotsOn', 'passes',
+  'passesAccurate', 'keyPasses', 'tackles', 'interceptions', 'blocks', 'duels', 'duelsWon', 'dribbles', 'dribblesWon',
+  'foulsDrawn', 'foulsCommitted', 'yellowCards', 'redCards', 'penaltiesMissed', 'penaltiesWon', 'penaltiesCommitted',
+  'saves', 'goalsConceded', 'penaltiesSaved',
+] as const;
+
+/** Linha da tabela de jogadores a partir da soma jogo a jogo (o mesmo formato da montada da temporada). */
+function totalsRow(t: PlayerTotals): PlayerStatsRow {
+  const position = Object.entries(t.positions).sort((a, b) => b[1] - a[1])[0]?.[0];
+  return {
+    id: t.player.id,
+    name: t.player.name,
+    photo: t.player.photo,
+    team: t.team,
+    position: position && 'GDMF'.includes(position) ? position : null,
+    appearances: t.games,
+    minutes: t.minutes,
+    rating: t.ratedMinutes ? round2(t.ratingSum / t.ratedMinutes) : null,
+    goals: t.goals,
+    assists: t.assists,
+    shots: t.shots,
+    shotsOn: t.shotsOn,
+    passes: t.passes,
+    keyPasses: t.keyPasses,
+    passAccuracy: t.passes ? Math.round((t.passesAccurate / t.passes) * 100) : null,
+    tackles: t.tackles,
+    interceptions: t.interceptions,
+    blocks: t.blocks,
+    duels: t.duels,
+    duelsWon: t.duelsWon,
+    dribbles: t.dribbles,
+    dribblesWon: t.dribblesWon,
+    foulsDrawn: t.foulsDrawn,
+    foulsCommitted: t.foulsCommitted,
+    yellowCards: t.yellowCards,
+    redCards: t.redCards,
+    penaltiesScored: t.penalties,
+    penaltiesMissed: t.penaltiesMissed,
+    penaltiesWon: t.penaltiesWon,
+    penaltiesCommitted: t.penaltiesCommitted,
+    saves: t.saves,
+    goalsConceded: t.goalsConceded,
+    penaltiesSaved: t.penaltiesSaved,
+  };
+}
+
 /**
  * Ranking no mesmo formato de `players/topscorers` (o site lê os dois do mesmo jeito). Empate: quem
  * jogou menos minutos fica na frente, como no ranking da API.
  */
-function leaderRanking(totals: LeaderTotals[], value: (t: LeaderTotals) => number) {
+function leaderRanking(totals: PlayerTotals[], value: (t: PlayerTotals) => number) {
   return totals
     .filter((t) => value(t) > 0)
     .sort((a, b) => value(b) - value(a) || a.minutes - b.minutes || a.player.name.localeCompare(b.player.name))
@@ -646,6 +781,11 @@ function round2(n: number): number {
 
 function playerStatsKey(season: string): string {
   return `${PLAYER_STATS_PATH}?league=${BRASILEIRAO}&season=${season}&v=${PLAYER_STATS_VERSION}`;
+}
+
+/** Ranking de notas somado jogo a jogo (ver TOP_RATED_PATH); o outro, da temporada da API, fica de reserva. */
+function gameTopRatedKey(season: string): string {
+  return `${TOP_RATED_PATH}/games?league=${BRASILEIRAO}&season=${season}&v=${PLAYER_TOTALS_VERSION}`;
 }
 
 function topRatedKey(season: string): string {
@@ -1045,6 +1185,23 @@ export class ApiCache extends DurableObject<Env> {
 
   /** Ranking de notas da temporada. Devolve o último montado e, se estiver velho, agenda outro. */
   async topRated(): Promise<CacheResult | CacheError> {
+    const games = this.read(gameTopRatedKey(this.env.SEASON));
+    await this.refreshGameTotals(games ? (JSON.parse(games.body) as { fixtures: number }).fixtures : null);
+    if (games) {
+      const names = this.playerNames();
+      let body = games.body;
+      if (names) {
+        const parsed = JSON.parse(body) as unknown;
+        renamePlayers(parsed, names);
+        body = JSON.stringify(parsed);
+      }
+      return { body, status: 'HIT', age: 0, ttl: PLAYER_STATS_BROWSER_TTL };
+    }
+    return this.seasonTopRated();
+  }
+
+  /** Ranking de notas pelas médias da temporada da API (reserva, enquanto a soma jogo a jogo não existe). */
+  private async seasonTopRated(): Promise<CacheResult | CacheError> {
     const key = topRatedKey(this.env.SEASON);
     const entry = this.read(key);
     const age = entry ? Math.floor((Date.now() - entry.fetchedAt) / 1000) : 0;
@@ -1054,8 +1211,29 @@ export class ApiCache extends DurableObject<Env> {
     return { httpStatus: 503, error: 'Ranking de notas sendo montado, tente em alguns minutos' };
   }
 
-  /** Tabela de jogadores da temporada. Como o ranking de notas: devolve a última montada e, se velha, agenda outra. */
+  /**
+   * Tabela de jogadores da temporada: a soma jogo a jogo (ver PLAYER_STATS_PATH), refeita em segundo plano
+   * quando acaba mais um jogo, como a artilharia. Enquanto ela não existe, a montada pelos números da
+   * temporada da API.
+   */
   async playerStats(): Promise<CacheResult | CacheError> {
+    const totals = this.read(playerTotalsKey(this.env.SEASON));
+    await this.refreshGameTotals(totals ? (JSON.parse(totals.body) as { fixtures: number }).fixtures : null);
+    if (totals) {
+      const names = this.playerNames();
+      let body = totals.body;
+      if (names) {
+        const parsed = JSON.parse(body) as { players: PlayerStatsRow[] };
+        for (const row of parsed.players) row.name = names.get(row.id) ?? row.name;
+        body = JSON.stringify(parsed);
+      }
+      return { body, status: 'HIT', age: 0, ttl: PLAYER_STATS_BROWSER_TTL };
+    }
+    return this.seasonPlayerStats();
+  }
+
+  /** Tabela de jogadores pelos números da temporada da API. Como o ranking de notas: devolve a última montada e, se velha, agenda outra. */
+  private async seasonPlayerStats(): Promise<CacheResult | CacheError> {
     const entry = this.read(playerStatsKey(this.env.SEASON));
     const age = entry ? Math.floor((Date.now() - entry.fetchedAt) / 1000) : 0;
     const fresh = !!entry && age < entry.ttl;
@@ -1245,16 +1423,7 @@ export class ApiCache extends DurableObject<Env> {
    */
   async leaders(): Promise<CacheResult | CacheError> {
     const entry = this.read(leadersKey(this.env.SEASON));
-    const finished = await this.get(seasonFinishedKey(this.env.SEASON));
-    if (!('error' in finished) && entry) {
-      if (this.finishedCount?.body !== finished.body) {
-        this.finishedCount = { body: finished.body, count: (JSON.parse(finished.body) as ApiBody).response?.length ?? 0 };
-      }
-      const counted = (JSON.parse(entry.body) as { fixtures: number[] }).fixtures.length;
-      if (this.finishedCount.count !== counted) this.rebuildTeamStats();
-    }
-    // Sem nada montado (ou velho): o mesmo cálculo das estatísticas dos times.
-    this.teamStatsEntry();
+    await this.refreshGameTotals(entry ? (JSON.parse(entry.body) as { fixtures: number[] }).fixtures.length : null);
     if (!entry) return { httpStatus: 503, error: 'Artilharia sendo montada, tente em alguns minutos' };
     const names = this.playerNames();
     let body = entry.body;
@@ -1265,6 +1434,23 @@ export class ApiCache extends DurableObject<Env> {
     }
     // 1 min no navegador: o site volta a perguntar enquanto houver jogo a contar.
     return { body, status: 'HIT', age: 0, ttl: 60 };
+  }
+
+  /**
+   * Somas jogo a jogo (artilharia e tabela de jogadores), com `counted` jogos: se já acabou outro (a lista
+   * de encerrados fica 1 min em cache com jogo rolando), refaz em segundo plano; só o grupo de jogos que
+   * mudou vai à API. Sem nada montado (ou velho), o mesmo cálculo das estatísticas dos times.
+   */
+  private async refreshGameTotals(counted: number | null) {
+    const finished = await this.get(seasonFinishedKey(this.env.SEASON));
+    if (!('error' in finished) && counted !== null) {
+      if (this.finishedCount?.body !== finished.body) {
+        this.finishedCount = { body: finished.body, count: (JSON.parse(finished.body) as ApiBody).response?.length ?? 0 };
+      }
+      if (this.finishedCount.count !== counted) this.rebuildTeamStats();
+    }
+    if (counted === null) this.rebuildTeamStats();
+    this.teamStatsEntry();
   }
 
   /** Recalcula as estatísticas dos times (e a artilharia) em segundo plano, se não estiver recalculando. */
@@ -1414,14 +1600,14 @@ export class ApiCache extends DurableObject<Env> {
     // Nota de cada time em cada jogo (`<jogo>-<time>`): média dos últimos jogos na página da partida.
     const ratings: Record<string, number> = {};
     // Artilharia e assistências (ver LEADERS_PATH) e os jogos que entraram nelas.
-    const leaders = new Map<number, LeaderTotals>();
+    const leaders = new Map<number, PlayerTotals>();
     const counted: number[] = [];
     for (const ids of groups.values()) {
       const result = await this.get(`fixtures?ids=${ids.sort((a, b) => a - b).join('-')}`);
       if ('error' in result) return;
       for (const f of (JSON.parse(result.body) as { response: FixtureDetail[] }).response) {
         if (!FINISHED_STATUSES.has(f.fixture.status.short)) continue;
-        addLeaderTotals(leaders, f);
+        addPlayerTotals(leaders, f);
         counted.push(f.fixture.id);
         for (const team of [f.teams.home, f.teams.away]) {
           const t = byTeam.get(team.id) ?? { team: { id: team.id, name: team.name, logo: team.logo }, matches: [] };
@@ -1464,6 +1650,41 @@ export class ApiCache extends DurableObject<Env> {
     }
     this.store(teamStatsKey(this.env.SEASON), JSON.stringify({ season, last5, home, away, ratings }), TEAM_STATS_TTL);
     const all = [...leaders.values()];
+    // Tabela de jogadores: o mesmo critério de "Regulares" da montada pela temporada.
+    const rows = all.map(totalsRow);
+    const maxApps = Math.max(0, ...rows.map((r) => r.appearances));
+    const minAppearances = Math.ceil(maxApps * TOP_RATED_MIN_APPEARANCES);
+    const updatedAt = new Date().toISOString();
+    this.store(
+      playerTotalsKey(this.env.SEASON),
+      JSON.stringify({ updatedAt, fixtures: counted.length, minAppearances, players: rows }),
+      TEAM_STATS_TTL,
+    );
+    // Ranking de notas (mesmo formato do montado pela temporada): `response`, os regulares; `all`, todos.
+    const rated = rows
+      .filter((r) => r.rating !== null)
+      .sort((a, b) => b.rating! - a.rating! || b.minutes - a.minutes)
+      .map((r) => ({
+        player: { id: r.id, name: r.name, photo: r.photo },
+        team: r.team,
+        rating: r.rating!,
+        appearances: r.appearances,
+        minutes: r.minutes,
+        goals: r.goals,
+        assists: r.assists,
+      }));
+    this.store(
+      gameTopRatedKey(this.env.SEASON),
+      JSON.stringify({
+        updatedAt,
+        fixtures: counted.length,
+        maxAppearances: maxApps,
+        minAppearances,
+        response: rated.filter((r) => r.appearances >= minAppearances).slice(0, TOP_RATED_SIZE),
+        all: rated.slice(0, TOP_RATED_SIZE),
+      }),
+      TEAM_STATS_TTL,
+    );
     this.store(
       leadersKey(this.env.SEASON),
       JSON.stringify({

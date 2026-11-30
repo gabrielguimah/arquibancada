@@ -81,6 +81,17 @@ describe('liveStandings', () => {
     expect(table.find((s) => s.team.id === 1)!.points).toBe(50);
   });
 
+  it('conta o encerrado que a API não contou mesmo fora da tela (rodada seguinte à mostra)', () => {
+    // O jogo de ontem (4 x 3) só está na lista da temporada; na tela, só jogos da rodada seguinte.
+    const yesterday = game(4, 3, 'FT', [2, 0], 2000);
+    const nextRound = game(1, 3, 'NS', [0, 0], 3000);
+    nextRound.goals = { home: null, away: null };
+    const table = liveStandings(base(), [nextRound], [...season(), yesterday]);
+    const four = table.find((s) => s.team.id === 4)!;
+    expect([four.points, four.all.played]).toEqual([43, 11]);
+    expect(table.find((s) => s.team.id === 3)!.all.played).toBe(11);
+  });
+
   it('jogo encerrado que ainda não está na lista da temporada também conta', () => {
     const pending = game(4, 3, 'FT', [1, 0], 2000);
     const b = base();

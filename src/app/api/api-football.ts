@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { playerName } from '../shared/utils/player-name';
 import { teamName } from './team-names';
 import { venueWithCity } from './venue-names';
 import { Broadcast } from './broadcast';
@@ -377,11 +378,11 @@ export class ApiFootball {
 
   /** Melhores notas médias da temporada (mínimo de jogos definido no Worker). */
   topRated(): Observable<TopRated> {
-    const renameAll = (players: RatedPlayer[] = []) => players.map((p) => ({ ...p, team: rename(p.team) }));
-    // `v` só muda a URL: o navegador guarda a resposta por horas, e a versão antiga não tinha `all`.
-    // Suba o número quando o formato do ranking mudar. O Worker ignora o parâmetro.
+    const renameAll = (players: RatedPlayer[] = []) => players.map((p) => ({ ...p, player: renamePlayer(p.player), team: rename(p.team) }));
+    // `v` só muda a URL: o navegador guardava a resposta por horas (a 4 é a somada jogo a jogo). Suba o
+    // número quando o formato do ranking mudar. O Worker ignora o parâmetro.
     return this.http
-      .get<TopRated>(`${API_URL}/players/toprated`, { params: { v: 3 } })
+      .get<TopRated>(`${API_URL}/players/toprated`, { params: { v: 4 } })
       .pipe(map((r) => ({ ...r, response: renameAll(r.response), all: renameAll(r.all) })));
   }
 
@@ -407,11 +408,14 @@ export class ApiFootball {
       );
   }
 
-  /** Números de todos os jogadores do campeonato na temporada (tabela de jogadores). */
+  /**
+   * Números de todos os jogadores do campeonato na temporada (tabela de jogadores), somados jogo a jogo no
+   * Worker. `v` só muda a URL: a versão antiga (números da temporada da API) ficava horas no navegador.
+   */
   playerStats(): Observable<PlayerStats> {
     return this.http
-      .get<PlayerStats>(`${API_URL}/players/stats`)
-      .pipe(map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, team: rename(p.team) })) })));
+      .get<PlayerStats>(`${API_URL}/players/stats`, { params: { v: 2 } })
+      .pipe(map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, name: playerName(p.name), team: rename(p.team) })) })));
   }
 
   /**
@@ -428,7 +432,7 @@ export class ApiFootball {
   teamOfRound(round: string): Observable<RoundTeam> {
     return this.http
       .get<RoundTeam>(`${API_URL}/players/team-of-round`, { params: { round } })
-      .pipe(map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, team: rename(p.team) })) })));
+      .pipe(map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, player: renamePlayer(p.player), team: rename(p.team) })) })));
   }
 
   /** Partidas pelo id, com os eventos. A API aceita até 20 por chamada; mais que isso vira várias. */
@@ -453,7 +457,7 @@ export class ApiFootball {
   }
 
   finishedFixtures(): Observable<Fixture[]> {
-    return this.get<Fixture[]>('fixtures', { status: 'FT-AET-PEN' });
+    return this.get<Fixture[]>('fixtures', { status: 'FT-AET-PEN' }).pipe(map(renameFixtures));
   }
 
   /** Desfalques (lesionados, suspensos, dúvidas) dos dois times de uma partida. */
@@ -471,7 +475,7 @@ export class ApiFootball {
   injuries(fixtureId: number): Observable<Injury[]> {
     return this.http
       .get<ApiResponse<Injury[]>>(`${API_URL}/injuries`, { params: { fixture: fixtureId } })
-      .pipe(map((r) => r.response.map((i) => ({ ...i, team: rename(i.team) }))));
+      .pipe(map((r) => r.response.map((i) => ({ ...i, player: renamePlayer(i.player), team: rename(i.team) }))));
   }
 
   /**
@@ -521,7 +525,12 @@ export class ApiFootball {
 }
 
 function renamePlayerStats(players: PlayerStat[]): PlayerStat[] {
-  return players.map((p) => ({ ...p, statistics: p.statistics.map((s) => ({ ...s, team: rename(s.team) })) }));
+  return players.map((p) => ({ ...p, player: renamePlayer(p.player), statistics: p.statistics.map((s) => ({ ...s, team: rename(s.team) })) }));
+}
+
+/** Nome do jogador no formato do site ("M. Pereira"), em todas as respostas. */
+function renamePlayer<T extends { name: string | null }>(player: T): T {
+  return { ...player, name: playerName(player.name) };
 }
 
 function rename<T extends Team>(team: T): T {
@@ -534,9 +543,14 @@ function renameFixtures(fixtures: Fixture[]): Fixture[] {
     // Cidade do estádio corrigida (a API manda sem acento, traduzida ou errada).
     fixture: f.fixture?.venue ? { ...f.fixture, venue: venueWithCity(f.fixture.venue) } : f.fixture,
     teams: { home: rename(f.teams.home), away: rename(f.teams.away) },
-    events: f.events?.map((e) => ({ ...e, team: rename(e.team) })),
-    lineups: f.lineups?.map((l) => ({ ...l, team: rename(l.team) })),
-    players: f.players?.map((p) => ({ ...p, team: rename(p.team) })),
+    events: f.events?.map((e) => ({ ...e, team: rename(e.team), player: renamePlayer(e.player), assist: renamePlayer(e.assist) })),
+    lineups: f.lineups?.map((l) => ({
+      ...l,
+      team: rename(l.team),
+      startXI: l.startXI?.map((p) => ({ player: renamePlayer(p.player) })),
+      substitutes: l.substitutes?.map((p) => ({ player: renamePlayer(p.player) })),
+    })),
+    players: f.players?.map((p) => ({ ...p, team: rename(p.team), players: p.players?.map((x) => ({ ...x, player: renamePlayer(x.player) })) })),
     statistics: f.statistics?.map((s) => ({ ...s, team: rename(s.team) })),
   }));
 }

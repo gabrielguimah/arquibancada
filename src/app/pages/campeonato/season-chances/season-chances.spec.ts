@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ChanceRow, SeasonChances, UpcomingGame } from './season-chances';
 
 const team = (id: number) => ({ id, name: `Time ${id}`, logo: '' });
@@ -13,6 +14,8 @@ const row = (id: number, upcoming: UpcomingGame[]): ChanceRow => ({
 });
 
 function render(rows: ChanceRow[]) {
+  // O nome do time é um link para a página dele.
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
   const fixture = TestBed.createComponent(SeasonChances);
   fixture.componentRef.setInput('rows', rows);
   fixture.detectChanges();

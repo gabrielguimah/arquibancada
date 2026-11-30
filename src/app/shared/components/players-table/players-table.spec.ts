@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { ApiFootball, PlayerRow, PlayerStats } from '../../../api/api-football';
-import { columnValue, formatValue, PLAYER_TABS } from '../utils/player-columns';
+import { columnValue, formatValue, PLAYER_TABS } from '../../utils/player-columns';
 import { PAGE_SIZE, PlayersTable } from './players-table';
 
 function player(id: number, over: Partial<PlayerRow> = {}): PlayerRow {
@@ -46,8 +46,8 @@ function player(id: number, over: Partial<PlayerRow> = {}): PlayerRow {
 // 30 regulares com notas de 6.00 a 8.90; um reserva (2 jogos) com a maior nota; um goleiro.
 const players: PlayerRow[] = [
   ...Array.from({ length: 30 }, (_, i) => player(i + 1, { rating: 6 + i * 0.1, goals: i % 7 })),
-  player(98, { appearances: 2, minutes: 90, rating: 9.5, goals: 1 }),
-  player(99, { position: 'G', saves: 80, goalsConceded: 20, rating: 7.2 }),
+  player(98, { appearances: 2, minutes: 90, rating: 9.5, goals: 1, team: { id: 2, name: 'Outro', logo: '' } }),
+  player(99, { position: 'G', saves: 80, goalsConceded: 20, rating: 7.2, team: { id: 2, name: 'Outro', logo: '' } }),
 ];
 const data: PlayerStats = { updatedAt: '', minAppearances: 10, players };
 
@@ -69,6 +69,16 @@ function render() {
 }
 
 describe('Tabela de jogadores', () => {
+  it('elenco de um time: só os jogadores dele, todos (sem o mínimo de jogos) e sem a coluna do escudo', () => {
+    const { fixture, el, names } = render();
+    fixture.componentRef.setInput('team', 2);
+    fixture.componentRef.setInput('regulars', false);
+    fixture.detectChanges();
+    expect(names()).toEqual(['Jogador 98', 'Jogador 99']);
+    expect(el.querySelector('th.team, td.team')).toBeNull();
+    expect(el.querySelector('.subtitle')?.textContent).toContain('do elenco todo');
+  });
+
   it('abre em Geral, só regulares, pela nota, 10 por página com paginação embaixo', () => {
     const { el, names, ranks } = render();
     expect(names().length).toBe(PAGE_SIZE);

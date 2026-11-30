@@ -61,7 +61,7 @@
                     <td class="team">
                       <span class="who">
                         <img crest [src]="l.row.team.logo" alt="" width="22" height="22" loading="lazy" />
-                        <span class="text">{{ l.row.team.name }}</span><app-favorite-heart [team]="l.row.team.id" />
+                        <a class="text team-link" [routerLink]="['/times', l.row.team.id]">{{ l.row.team.name }}</a><app-favorite-heart [team]="l.row.team.id" />
                       </span>
                     </td>
                     @for (c of l.cells; track c.metric.id) {
@@ -106,13 +106,22 @@
       <ul class="highlights" [attr.aria-busy]="highlights() === null">
         @if (highlights(); as list) {
           @for (h of list; track h.label) {
+            <!-- O time leva à página dele; o valor, à estatística na tabela. -->
             <li>
-              <button type="button" (click)="showMetric(h.metric.id)" [matTooltip]="'Ver ' + h.metric.title.toLowerCase() + ' na tabela'">
+              <a class="hl-team" [routerLink]="['/times', h.row.team.id]">
                 <img crest [src]="h.row.team.logo" alt="" width="28" height="28" loading="lazy" />
                 <span class="hl-text">
                   <small>{{ h.label }}</small>
                   <strong>{{ h.row.team.name }}<app-favorite-heart [team]="h.row.team.id" /></strong>
                 </span>
+              </a>
+              <button
+                type="button"
+                class="hl-metric"
+                (click)="showMetric(h.metric.id)"
+                [matTooltip]="'Ver ' + h.metric.title.toLowerCase() + ' na tabela'"
+                [attr.aria-label]="h.text + ', ver ' + h.metric.title.toLowerCase() + ' na tabela'"
+              >
                 @if (h.metric.rating) {
                   <!-- Melhor nota: o selo colorido da nota, como na tabela. -->
                   <span [class]="ratingClass(h.row.rating!)">{{ h.text }}</span>
@@ -145,35 +154,17 @@
       } @else if (favoriteCard(); as f) {
         <div class="fav-team">
           <img crest [src]="f.team.logo" alt="" width="32" height="32" />
-          <strong>{{ f.team.name }}</strong>
+          <strong><a class="team-link" [routerLink]="['/times', f.team.id]">{{ f.team.name }}</a></strong>
         </div>
         @if (f.ranks.length) {
-          <ul class="fav-ranks">
-            @for (r of f.ranks; track r.metric.id) {
-              <li>
-                <button type="button" (click)="showMetric(r.metric.id)" [matTooltip]="'Ver ' + r.metric.title.toLowerCase() + ' na tabela'">
-                  <span class="fav-label">{{ r.label }}</span>
-                  <span class="fav-value">{{ r.text }}</span>
-                  <span class="fav-rank" [class]="r.tone ?? ''">{{ r.rank }}º</span>
-                </button>
-              </li>
-            }
-          </ul>
+          <app-team-ranks [ranks]="f.ranks" [pickable]="true" (pick)="showMetric($event)" />
         } @else {
           <p class="side-text">{{ f.team.name }} não está entre os times do campeonato.</p>
         }
       } @else {
         <!-- Esqueleto enquanto as estatísticas carregam: mesmo cabeçalho e mesmas linhas do card pronto. -->
         <div class="fav-team" aria-hidden="true"><span class="sk sk-crest-lg"></span><span class="sk sk-name"></span></div>
-        <ul class="fav-ranks" aria-busy="true">
-          @for (i of favSkeleton; track i) {
-            <li class="sk-row" aria-hidden="true">
-              <span class="sk sk-label"></span>
-              <span class="sk sk-num"></span>
-              <span class="sk sk-pill"></span>
-            </li>
-          }
-        </ul>
+        <app-team-ranks />
       }
     </app-card>
   </aside>

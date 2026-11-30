@@ -1,5 +1,5 @@
 <!-- O subtítulo diz o que a tabela mostra: totais ou médias, e de quem (os filtros da página). -->
-<app-card class="table" icon="directions_run" heading="Jogadores" [subtitle]="subtitle()" [loading]="visible() === null && !message()" titleId="players-title" [flush]="true">
+<app-card class="table" icon="directions_run" [heading]="heading()" [subtitle]="subtitle()" [loading]="visible() === null && !message()" titleId="players-title" [flush]="true">
 <!-- Abas: tipo de estatística. -->
 <div class="pills tabs" role="tablist" aria-label="Tipo de estatística">
   @for (t of tabs; track t.id) {
@@ -17,7 +17,9 @@
       <thead>
         <tr>
           <th class="rank" scope="col">#</th>
-          <th class="team" scope="col">Time</th>
+          @if (team() === null) {
+            <th class="team" scope="col">Time</th>
+          }
           <th class="name" scope="col">Nome</th>
           @for (c of tab().columns; track c.id) {
             <th scope="col" class="stat" [class.sorted]="sort().column === c.id" [attr.aria-sort]="ariaSort(c)">
@@ -34,9 +36,11 @@
           @for (l of lines; track l.player.id) {
             <tr>
               <td class="rank">{{ l.rank }}</td>
-              <td class="team">
-                <img crest [src]="l.player.team.logo" [alt]="l.player.team.name" [matTooltip]="l.player.team.name" width="22" height="22" loading="lazy" />
-              </td>
+              @if (team() === null) {
+                <td class="team">
+                  <img crest [src]="l.player.team.logo" [alt]="l.player.team.name" [matTooltip]="l.player.team.name" width="22" height="22" loading="lazy" />
+                </td>
+              }
               <td class="name">
                 <span class="who">
                   <img class="photo" playerPhoto [src]="l.player.photo" alt="" width="28" height="28" loading="lazy" />
@@ -57,14 +61,16 @@
             </tr>
           } @empty {
             <tr>
-              <td class="message" [attr.colspan]="tab().columns.length + 3"><app-notice>Nenhum jogador neste filtro.</app-notice></td>
+              <td class="message" [attr.colspan]="tab().columns.length + (team() === null ? 3 : 2)"><app-notice>Nenhum jogador neste filtro.</app-notice></td>
             </tr>
           }
         } @else {
           @for (i of skeleton; track i) {
             <tr aria-hidden="true">
               <td class="rank"><span class="sk sk-rank"></span></td>
-              <td class="team"><span class="sk sk-crest"></span></td>
+              @if (team() === null) {
+                <td class="team"><span class="sk sk-crest"></span></td>
+              }
               <td class="name">
                 <span class="who"><span class="sk sk-photo"></span><span class="sk sk-name"></span></span>
               </td>

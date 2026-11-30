@@ -1,5 +1,5 @@
 import { Injury } from '../../../api/api-football';
-import { shortName } from './lineups';
+import { playerName } from '../../../shared/utils/player-name';
 import { PLAYER_PLACEHOLDER } from '../../../shared/directives/player-photo';
 
 /** Desfalque como aparece na lista: nome curto, motivo em português e o ícone. */
@@ -103,7 +103,7 @@ export function absences(injuries: Injury[], teamId: number, lineup?: Set<string
     const reason = player.reason?.trim().toLowerCase() ?? '';
     list.push({
       key,
-      name: shortName(player.name),
+      name: playerName(player.name),
       photo: player.photo || PLAYER_PLACEHOLDER,
       reason: player.reason ? (REASONS[reason] ?? player.reason) : null,
       kind: YELLOWS.has(reason) ? 'yellow' : SUSPENSION.has(reason) ? 'red' : /injur|broken|knock|concussion|surgery|ligament|meniscus|contusion|overload/.test(reason) ? 'injury' : 'other',

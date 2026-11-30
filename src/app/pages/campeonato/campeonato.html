@@ -131,7 +131,7 @@
                         >
                       }
                     </span>
-                    <span class="club-name">{{ s.team.name }}</span><app-favorite-heart [team]="s.team.id" />
+                    <a class="club-name team-link" [routerLink]="['/times', s.team.id]">{{ s.team.name }}</a><app-favorite-heart [team]="s.team.id" />
                     @if (liveTeams().has(s.team.id)) {
                       <span
                         class="live-dot"

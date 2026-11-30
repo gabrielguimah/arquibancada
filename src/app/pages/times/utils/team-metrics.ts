@@ -82,3 +82,47 @@ export const TEAM_TABS: TeamTab[] = [
     columns: columns('fouls', 'yellowCards', 'redCards', 'penaltiesConceded', 'rating'),
   },
 ];
+
+/** Posição de um time numa estatística, entre os times do campeonato. */
+export interface TeamRank {
+  metric: TeamMetric;
+  /** Nome na linha: onde menor é melhor, "Menos …" (o 1º é quem tem menos). */
+  label: string;
+  text: string;
+  rank: number;
+  /** 1º lugar (azul do melhor da partida), entre os 3 melhores ou os 3 piores; senão, sem destaque. */
+  tone: 'first' | 'top' | 'bottom' | null;
+}
+
+/** Estatísticas da lista de posições (card do time do coração e página do time). */
+export const RANKED_METRICS: Array<TeamMetric['id']> = [
+  'rating',
+  'goalsFor',
+  'goalsAgainst',
+  'xg',
+  'cleanSheets',
+  'possession',
+  'shots',
+  'passesAccurate',
+  'tackles',
+  'yellowCards',
+  'redCards',
+];
+
+/** Posição do time em cada estatística (1 + quantos estão melhores: empate divide a posição). */
+export function teamRanks(rows: TeamRating[], teamId: number, ids = RANKED_METRICS): TeamRank[] {
+  const row = rows.find((r) => r.team.id === teamId);
+  if (!row) return [];
+  return ids.map(metric).flatMap((m): TeamRank[] => {
+    const value = m.value(row);
+    if (value === null) return [];
+    const better = rows.filter((r) => {
+      const v = m.value(r);
+      return v !== null && (m.ascending ? v < value : v > value);
+    }).length;
+    const rank = better + 1;
+    const tone = rank === 1 ? 'first' : rank <= 3 ? 'top' : rank > rows.length - 3 ? 'bottom' : null;
+    const label = m.ascending ? `Menos ${m.title[0].toLowerCase()}${m.title.slice(1)}` : m.title;
+    return [{ metric: m, label, text: m.format(value), rank, tone }];
+  });
+}

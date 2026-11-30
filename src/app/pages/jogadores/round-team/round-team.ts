@@ -160,12 +160,6 @@ export class RoundTeamCard {
       .filter(Boolean)
       .join(' · ');
   }
-
-  /** Sobrenome para caber embaixo da foto ("K. Viveros" → "Viveros"). */
-  protected shortName(name: string): string {
-    const parts = name.split(' ');
-    return parts.length > 1 && /\.$/.test(parts[0]) ? parts.slice(1).join(' ') : name;
-  }
 }
 
 const RESULT_ORDER = { W: 2, D: 1, L: 0 };

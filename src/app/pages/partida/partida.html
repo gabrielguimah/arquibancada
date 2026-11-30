@@ -19,7 +19,7 @@
       }
       <div class="scoreboard">
         <div class="team home">
-          <span class="name">{{ f.teams.home.name }}<app-favorite-heart [team]="f.teams.home.id" /></span>
+          <span class="name"><a class="team-link" [routerLink]="['/times', f.teams.home.id]">{{ f.teams.home.name }}</a><app-favorite-heart [team]="f.teams.home.id" /></span>
           <img crest [src]="f.teams.home.logo" alt="" width="48" height="48" />
         </div>
 
@@ -43,7 +43,7 @@
 
         <div class="team away">
           <img crest [src]="f.teams.away.logo" alt="" width="48" height="48" />
-          <span class="name">{{ f.teams.away.name }}<app-favorite-heart [team]="f.teams.away.id" /></span>
+          <span class="name"><a class="team-link" [routerLink]="['/times', f.teams.away.id]">{{ f.teams.away.name }}</a><app-favorite-heart [team]="f.teams.away.id" /></span>
         </div>
       </div>
 

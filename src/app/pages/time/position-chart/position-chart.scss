@@ -1,0 +1,127 @@
+@use 'sass:color';
+@use '../../../shared/styles/zones' as *;
+
+:host {
+  display: block;
+}
+
+// Área do gráfico: o ponteiro arrasta de lado para trocar a rodada; a página continua rolando para cima
+// e para baixo.
+.plot {
+  position: relative;
+  touch-action: pan-y;
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 6px;
+  }
+
+  svg {
+    display: block;
+    overflow: visible;
+  }
+}
+
+// Faixas da classificação: um véu bem leve da cor da zona (os dados ficam por cima) e a barrinha cheia
+// à esquerda, como a da tabela.
+@each $zone, $color in $zones {
+  .band.#{$zone} {
+    fill: color.change($color, $alpha: 0.08);
+  }
+
+  .band-edge.#{$zone} {
+    fill: $color;
+  }
+}
+
+// Grade e eixos: fio fino e cinza, sem competir com a linha.
+.grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.axis {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.crosshair {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+// Ponto com anel da cor do fundo: legível em cima da linha e das faixas.
+.dot {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.end-label {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+// Caixinha da rodada em foco: a posição em destaque, a rodada e os pontos embaixo.
+.tip {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+  // Em cima do ponto (ou embaixo, se ele estiver na metade de cima), para não cobrir a linha; e para o
+  // lado de dentro do gráfico.
+  transform: translate(-12px, calc(-100% - 12px));
+
+  &.below {
+    transform: translate(-12px, 12px);
+  }
+
+  &.left {
+    transform: translate(calc(-100% + 12px), calc(-100% - 12px));
+  }
+
+  &.left.below {
+    transform: translate(calc(-100% + 12px), 12px);
+  }
+
+  strong {
+    font-size: 1rem;
+  }
+
+  span {
+    color: var(--muted);
+  }
+}
+
+/* Esqueleto */
+
+.sk-plot {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+}

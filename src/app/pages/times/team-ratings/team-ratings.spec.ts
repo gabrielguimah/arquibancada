@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ApiFootball, TeamRating, TeamRatings } from '../../../api/api-football';
 import { FavoriteTeam } from '../../../shared/services/favorite-team';
@@ -28,7 +29,7 @@ function render(favorite: number | null = null) {
   localStorage.clear();
   TestBed.configureTestingModule({
     imports: [TeamRatingsTables],
-    providers: [{ provide: ApiFootball, useValue: { teamRatings: () => of(data) } }],
+    providers: [provideRouter([]), { provide: ApiFootball, useValue: { teamRatings: () => of(data) } }],
   });
   if (favorite) TestBed.inject(FavoriteTeam).set({ id: favorite, name: `Time ${favorite}`, logo: '' });
   const fixture = TestBed.createComponent(TeamRatingsTables);
@@ -127,34 +128,34 @@ describe('Tabela de times', () => {
   it('sem time do coração: convite para escolher', () => {
     const { el } = render();
     expect(el.querySelector('.side-card .side-button')?.textContent?.trim()).toBe('Escolher time');
-    expect(el.querySelector('.fav-ranks')).toBeNull();
+    expect(el.querySelector('app-team-ranks .ranks')).toBeNull();
   });
 
   it('time do coração: a posição dele em cada estatística (1º = melhor, também onde menor é melhor)', () => {
     const { el } = render(1);
     const rank = (label: string) =>
-      [...el.querySelectorAll('.fav-ranks li')].find((li) => li.querySelector('.fav-label')?.textContent?.trim() === label);
+      [...el.querySelectorAll('app-team-ranks li')].find((li) => li.querySelector('.label')?.textContent?.trim() === label);
     // Time 1: melhor nota, menos gols marcados (20) e 40 sofridos (o maior, junto com Time 8 e Time 15).
-    expect(rank('Nota média')?.querySelector('.fav-rank')?.textContent?.trim()).toBe('1º');
-    expect(rank('Nota média')?.querySelector('.fav-rank')?.classList).toContain('first');
-    expect(rank('Gols marcados')?.querySelector('.fav-rank')?.textContent?.trim()).toBe('20º');
-    expect(rank('Gols marcados')?.querySelector('.fav-rank')?.classList).toContain('bottom');
-    expect(rank('Menos gols sofridos')?.querySelector('.fav-rank')?.textContent?.trim()).toBe('18º');
+    expect(rank('Nota média')?.querySelector('.rank')?.textContent?.trim()).toBe('1º');
+    expect(rank('Nota média')?.querySelector('.rank')?.classList).toContain('first');
+    expect(rank('Gols marcados')?.querySelector('.rank')?.textContent?.trim()).toBe('20º');
+    expect(rank('Gols marcados')?.querySelector('.rank')?.classList).toContain('bottom');
+    expect(rank('Menos gols sofridos')?.querySelector('.rank')?.textContent?.trim()).toBe('18º');
     // Menos amarelos: Time 1 (60) é o 1º. Vermelhos: 0 para Time 1, 4, 7… (empatados no 1º).
-    expect(rank('Menos cartões amarelos')?.querySelector('.fav-rank')?.textContent?.trim()).toBe('1º');
-    expect(rank('Menos cartões vermelhos')?.querySelector('.fav-rank')?.textContent?.trim()).toBe('1º');
+    expect(rank('Menos cartões amarelos')?.querySelector('.rank')?.textContent?.trim()).toBe('1º');
+    expect(rank('Menos cartões vermelhos')?.querySelector('.rank')?.textContent?.trim()).toBe('1º');
   });
 
-  it('destaques: o líder de cada categoria; o clique abre a aba ordenada por ela', () => {
+  it('destaques: o líder de cada categoria; o clique no valor abre a aba ordenada por ela', () => {
     const { el, click } = render();
-    const items = () => [...el.querySelectorAll<HTMLButtonElement>('.highlights button')];
+    const items = () => [...el.querySelectorAll<HTMLElement>('.highlights li')];
     const attack = items().find((b) => b.textContent?.includes('Melhor ataque'))!;
     expect(attack.textContent).toContain('Time 20');
     const defense = items().find((b) => b.textContent?.includes('Melhor defesa'))!;
     // Menos gols sofridos (34): Time 7 e Time 14; desempate pela nota (Time 7).
     expect(defense.textContent).toContain('Time 7');
 
-    click(defense);
+    click(defense.querySelector<HTMLButtonElement>('.hl-metric')!);
     expect(el.querySelector('.tabs button[aria-selected="true"]')?.textContent?.trim()).toBe('Defesa');
     expect(el.querySelector('thead .sorted')?.textContent).toContain('Sofridos');
     expect(el.querySelector('thead .sorted')?.getAttribute('aria-sort')).toBe('ascending');
@@ -172,7 +173,7 @@ describe('Tabela de times', () => {
     click(venues()[1]);
     expect(names()[0]).toBe('Time 10');
     expect(el.querySelector('tbody .stat')?.textContent?.trim()).toBe('18');
-    expect(el.querySelector('.highlights button')?.textContent).toContain('Time 10');
+    expect(el.querySelector('.highlights li')?.textContent).toContain('Time 10');
     expect(el.querySelector('.highlights-card .subtitle')?.textContent).toContain('em casa');
 
     click(venues()[2]);
@@ -190,7 +191,9 @@ describe('Tabela de times', () => {
     expect(layout().getAttribute('data-section')).toBe('resumo');
     expect(summary.getAttribute('aria-selected')).toBe('true');
 
-    click(el.querySelector<HTMLButtonElement>('.highlights button')!);
+    // O time leva à página dele; o valor, à estatística na tabela.
+    expect(el.querySelector('.highlights .hl-team')?.getAttribute('href')).toMatch(/^\/times\/\d+$/);
+    click(el.querySelector<HTMLButtonElement>('.highlights .hl-metric')!);
     expect(layout().getAttribute('data-section')).toBe('tabela');
   });
 });

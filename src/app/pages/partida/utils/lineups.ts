@@ -1,6 +1,7 @@
 import { Fixture, FixtureEvent, Lineup, LineupPlayer, Team } from '../../../api/api-football';
 import { isLive } from '../../../shared/components/fixture-card/fixture-card';
 import { PLAYER_PLACEHOLDER } from '../../../shared/directives/player-photo';
+import { playerName } from '../../../shared/utils/player-name';
 import { formatRating } from '../../../shared/utils/rating';
 import { FINISHED } from '../../../shared/utils/fixture-status';
 
@@ -131,7 +132,7 @@ function teamLineup(f: Fixture, l: Lineup): TeamLineup {
     return {
       id: p.id || null,
       key: key ?? `${l.team.id}:${p.number}`,
-      name: shortName(p.name),
+      name: playerName(p.name),
       number: p.number,
       photo: s?.player.photo || (p.id ? PHOTO(p.id) : PLAYER_PLACEHOLDER),
       rating,
@@ -210,15 +211,6 @@ function order(minute: string | null): number {
   return elapsed + (extra || 0) / 100;
 }
 
-/**
- * Nome do jogador com o primeiro nome abreviado: "Carlos Miguel" → "C. Miguel", "Giorgian de Arrascaeta"
- * → "G. de Arrascaeta". Já abreviado ("N. Ferraresi") ou de uma palavra só ("Marçal") fica como está.
- */
-export function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length < 2 || /\.$/.test(parts[0])) return name.trim();
-  return `${parts[0].charAt(0)}. ${parts.slice(1).join(' ')}`;
-}
 
 /**
  * Posição de cada titular no campo, independente da orientação (o CSS converte):

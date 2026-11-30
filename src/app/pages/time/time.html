@@ -1,0 +1,181 @@
+<div class="page" [attr.data-section]="section()">
+  <a class="back" routerLink="/times"><mat-icon aria-hidden="true">chevron_left</mat-icon>Times</a>
+
+  @if (failed()) {
+    <app-card class="hero">
+      <app-notice kind="error">Não foi possível carregar o time.</app-notice>
+    </app-card>
+  } @else if (notFound()) {
+    <app-card class="hero">
+      <app-notice kind="error">Time não encontrado no Brasileirão.</app-notice>
+    </app-card>
+  } @else {
+    <!-- Cabeçalho: escudo, nome e a campanha na classificação ao vivo (sempre à mostra, também no celular). -->
+    <app-card class="hero" [label]="team()?.name ?? 'Carregando time'" [loading]="!row()">
+      @if (row(); as s) {
+        <div class="identity">
+          <img crest [src]="s.team.logo" alt="" width="64" height="64" />
+          <div class="name">
+            <h1>{{ s.team.name }}<app-favorite-heart [team]="s.team.id" /></h1>
+            <p class="place">
+              <strong>{{ s.rank }}º lugar</strong>
+              @if (zone(); as z) {
+                <span class="zone" [class]="z.id">{{ z.label }}</span>
+              }
+            </p>
+          </div>
+          <!-- Escolher (ou deixar de ter) este como time do coração, sem abrir a modal. -->
+          <button type="button" class="fav-toggle" [class.on]="isFavorite()" [attr.aria-pressed]="isFavorite()" (click)="toggleFavorite()">
+            <mat-icon aria-hidden="true">{{ isFavorite() ? 'favorite' : 'favorite_border' }}</mat-icon>
+            <span>{{ isFavorite() ? 'Time do coração' : 'Tornar time do coração' }}</span>
+          </button>
+        </div>
+
+        <dl class="facts">
+          <div><dt>Pontos</dt><dd>{{ s.points }}</dd></div>
+          <div><dt>Jogos</dt><dd>{{ s.all.played }}</dd></div>
+          <div><dt>Vitórias</dt><dd>{{ s.all.win }}</dd></div>
+          <div><dt>Empates</dt><dd>{{ s.all.draw }}</dd></div>
+          <div><dt>Derrotas</dt><dd>{{ s.all.lose }}</dd></div>
+          <div><dt>Saldo</dt><dd>{{ goalsDiff(s) }}</dd></div>
+          <div><dt>Gols</dt><dd>{{ s.all.goals.for }}:{{ s.all.goals.against }}</dd></div>
+          <div class="form-fact">
+            <dt>Últimas 5</dt>
+            <dd class="chips">
+              @for (c of form() ?? []; track $index) {
+                <app-form-chip [result]="c.result" [live]="c.live" />
+              }
+            </dd>
+          </div>
+        </dl>
+      } @else {
+        <div class="identity" aria-hidden="true">
+          <span class="sk sk-crest"></span>
+          <div class="name"><span class="sk sk-title"></span><span class="sk sk-place"></span></div>
+        </div>
+        <div class="facts sk-facts" aria-hidden="true">
+          @for (i of [0, 1, 2, 3, 4, 5, 6, 7]; track i) {
+            <span class="sk sk-fact"></span>
+          }
+        </div>
+      }
+    </app-card>
+
+    <!-- Celular e tela média: uma parte por vez. No computador, duas colunas. -->
+    <app-section-tabs class="tabs" label="Partes da página do time" [options]="sections" [(value)]="section" />
+
+    <div class="grid">
+      <div class="col col-resumo">
+        <app-position-chart [team]="team()" [history]="history()" [standings]="table()" />
+
+        <app-card icon="leaderboard" heading="Estatísticas" subtitle="Posição entre os 20 times, na temporada" [loading]="!ranks()">
+          @if (ranks(); as list) {
+            @if (list.length) {
+              <app-team-ranks [ranks]="list" />
+            } @else {
+              <app-notice>As estatísticas deste time ainda estão sendo calculadas.</app-notice>
+            }
+          } @else {
+            <app-team-ranks />
+          }
+        </app-card>
+      </div>
+
+      <div class="col col-jogos">
+        <app-card class="games" icon="event_upcoming" heading="Próximos jogos" subtitle="Horário de Brasília" [loading]="!nextGames()" [flush]="true">
+          @if (nextGames(); as list) {
+            @if (list.length) {
+              <ul class="fixtures">
+                @for (f of list; track f.fixture.id) {
+                  <li>
+                    <span class="day">{{ dayLabel(f) }}</span>
+                    <app-fixture-card [fixture]="f" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-notice class="message">Nenhum jogo restante na temporada.</app-notice>
+            }
+          } @else {
+            <ul class="fixtures">
+              @for (i of skeleton; track i) {
+                <li><span class="sk sk-day"></span><app-fixture-card-skeleton /></li>
+              }
+            </ul>
+          }
+        </app-card>
+
+        <app-card class="games" icon="history" heading="Últimos jogos" subtitle="Do mais recente ao mais antigo" [loading]="!lastGames()" [flush]="true">
+          @if (lastGames(); as list) {
+            @if (list.length) {
+              <ul class="fixtures">
+                @for (f of list; track f.fixture.id) {
+                  <li>
+                    <span class="day">{{ dayLabel(f) }}</span>
+                    <app-fixture-card [fixture]="f" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-notice class="message">Nenhum jogo disputado ainda.</app-notice>
+            }
+          } @else {
+            <ul class="fixtures">
+              @for (i of skeleton; track i) {
+                <li><span class="sk sk-day"></span><app-fixture-card-skeleton /></li>
+              }
+            </ul>
+          }
+        </app-card>
+      </div>
+
+      <div class="col col-elenco">
+        <app-card class="squad" icon="groups" heading="Destaques do elenco" subtitle="Na temporada" [loading]="!squad()" [flush]="true">
+          @if (squad(); as list) {
+            @if (list.length) {
+              <ul class="leaders">
+                @for (l of list; track l.label) {
+                  <li>
+                    <img class="photo" playerPhoto [src]="l.player.photo" alt="" width="36" height="36" loading="lazy" />
+                    <span class="who">
+                      <small>{{ l.label }}</small>
+                      <strong>{{ l.player.name }}</strong>
+                      <small>{{ l.detail }}</small>
+                    </span>
+                    @if (l.rating !== null) {
+                      <span [class]="ratingClass(l.rating)">{{ l.value }}</span>
+                    } @else {
+                      <span class="value">{{ l.value }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-notice class="message">Os números do elenco ainda estão sendo montados.</app-notice>
+            }
+          } @else {
+            <ul class="leaders">
+              @for (i of [0, 1, 2, 3]; track i) {
+                <li aria-hidden="true">
+                  <span class="sk sk-photo"></span>
+                  <span class="who"><span class="sk sk-small"></span><span class="sk sk-name"></span></span>
+                  <span class="sk sk-value"></span>
+                </li>
+              }
+            </ul>
+          }
+        </app-card>
+      </div>
+
+      <!-- Elenco todo do time, na tabela da página de jogadores (com o mesmo filtro de acumulado). -->
+      <div class="col col-tabela">
+        <app-filters [summary]="modeLabel()">
+          <div class="toolbar">
+            <app-toggle-group kind="radiogroup" label="Acumulado" [options]="accumulations" [(value)]="mode" [stretch]="true" />
+          </div>
+        </app-filters>
+        <app-players-table heading="Elenco" [team]="teamId()" [regulars]="false" [mode]="mode()" />
+      </div>
+    </div>
+  }
+</div>

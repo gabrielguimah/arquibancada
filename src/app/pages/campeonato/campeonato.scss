@@ -1,4 +1,5 @@
-$red: #d62828;
+@use '../../shared/styles/zones' as *;
+
 $muted: var(--muted);
 $line: var(--line-strong);
 
@@ -192,13 +193,7 @@ tr.sk-row {
   margin: 0 auto;
 }
 
-// Cores das zonas (barra lateral, círculo da posição e legenda): azuis saturados, um tom por zona.
-$zones: (
-  libertadores: #0040ff,
-  pre-libertadores: #3b82f6,
-  sulamericana: #0ea5e9,
-  rebaixamento: $red,
-);
+// Cores das zonas (barra lateral, círculo da posição e legenda): em shared/styles/_zones.scss.
 
 .table-card {
   margin-top: 12px;

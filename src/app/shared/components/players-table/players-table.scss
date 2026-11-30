@@ -134,6 +134,12 @@ $team-width: 42px;
 
 .name {
   left: $rank-width + $team-width;
+
+  // Elenco de um time: sem a coluna do escudo, o nome encosta no número.
+  :host(.one-team) & {
+    left: $rank-width;
+  }
+
   // Fio à direita da última coluna presa (separa do que rola por baixo) e 1 px de fundo à esquerda (em
   // telas com pixel fracionado, a emenda não deixa ver o que passa por baixo).
   box-shadow:

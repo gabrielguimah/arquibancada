@@ -1,6 +1,6 @@
-import { PlayerRow } from '../../../api/api-football';
-import { formatNumber, formatPercent } from '../../../shared/utils/number-format';
-import { formatRating } from '../../../shared/utils/rating';
+import { PlayerRow } from '../../api/api-football';
+import { formatNumber, formatPercent } from './number-format';
+import { formatRating } from './rating';
 
 /** Como o número é mostrado e se muda com "Por jogo" / "Por 90 minutos". */
 export type ColumnKind =

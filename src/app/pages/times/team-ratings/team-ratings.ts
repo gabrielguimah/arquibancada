@@ -4,6 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ApiFootball, TeamRating, TeamRatings } from '../../../api/api-football';
 import { Card } from '../../../shared/components/card/card';
+import { TeamRanks } from '../team-ranks/team-ranks';
 import { Notice, NoticeMessage } from '../../../shared/components/notice/notice';
 import { Crest } from '../../../shared/directives/crest';
 import { SectionTabs, TabOption } from '../../../shared/components/section-tabs/section-tabs';
@@ -13,7 +14,8 @@ import { FiltersPanel } from '../../../shared/components/filters-panel/filters-p
 import { FavoriteTeam } from '../../../shared/services/favorite-team';
 import { openFavoriteTeamDialog } from '../../../shared/components/favorite-team-dialog/favorite-team-dialog';
 import { formatRating, ratingClass } from '../../../shared/utils/rating';
-import { TEAM_METRICS, TEAM_TABS, TeamMetric, TeamTab } from './team-metrics';
+import { TEAM_METRICS, TEAM_TABS, TeamMetric, TeamTab, teamRanks } from '../utils/team-metrics';
+import { RouterLink } from '@angular/router';
 
 // As estatísticas são calculadas em segundo plano no Worker; enquanto não ficam prontas, tenta de novo.
 const RETRY_MS = 60_000;
@@ -27,16 +29,6 @@ interface Sort {
 }
 
 /** Posição do time do coração numa estatística (1º = o melhor, mesmo onde menor é melhor). */
-interface FavoriteRank {
-  metric: TeamMetric;
-  /** Nome na linha: onde menor é melhor, "Menos …" (o 1º é quem tem menos). */
-  label: string;
-  text: string;
-  rank: number;
-  /** 1º lugar (azul do melhor da partida), entre os 3 melhores ou os 3 piores; senão, sem destaque. */
-  tone: 'first' | 'top' | 'bottom' | null;
-}
-
 /** Líder de uma categoria no card Destaques. */
 interface Highlight {
   label: string;
@@ -46,19 +38,6 @@ interface Highlight {
 }
 
 // Estatísticas do card do time do coração e dos Destaques (as de mais leitura, na ordem da tabela).
-const FAVORITE_METRICS: Array<TeamMetric['id']> = [
-  'rating',
-  'goalsFor',
-  'goalsAgainst',
-  'xg',
-  'cleanSheets',
-  'possession',
-  'shots',
-  'passesAccurate',
-  'tackles',
-  'yellowCards',
-  'redCards',
-];
 const HIGHLIGHTS: Array<{ label: string; metric: TeamMetric['id'] }> = [
   { label: 'Melhor nota', metric: 'rating' },
   { label: 'Melhor ataque', metric: 'goalsFor' },
@@ -82,7 +61,7 @@ interface Line {
  */
 @Component({
   selector: 'app-team-ratings',
-  imports: [Card, Crest, Notice, FavoriteHeart, FiltersPanel, MatIcon, MatTooltip, SectionTabs, ToggleGroup],
+  imports: [RouterLink, Card, TeamRanks, Crest, Notice, FavoriteHeart, FiltersPanel, MatIcon, MatTooltip, SectionTabs, ToggleGroup],
   host: { class: 'times' },
   templateUrl: './team-ratings.html',
   styleUrl: './team-ratings.scss',
@@ -104,8 +83,7 @@ export class TeamRatingsTables {
   // Esqueletos do mesmo tamanho do conteúdo carregado: 20 times na tabela, uma linha por estatística no
   // card do time do coração e uma por destaque.
   protected skeleton = Array.from({ length: 20 }, (_, i) => i);
-  protected favSkeleton = FAVORITE_METRICS.map((_, i) => i);
-  protected highlightSkeleton = HIGHLIGHTS.map((_, i) => i);
+    protected highlightSkeleton = HIGHLIGHTS.map((_, i) => i);
 
   private data = signal<TeamRatings | null>(null);
   protected message = signal<NoticeMessage | null>(null);
@@ -174,21 +152,8 @@ export class TeamRatingsTables {
     const rows = this.rows();
     if (!chosen || !rows) return null;
     const row = rows.find((r) => r.team.id === chosen.id);
-    if (!row) return { team: chosen, row: null, ranks: [] as FavoriteRank[], total: rows.length };
-    const ranks = FAVORITE_METRICS.map(metricById).flatMap((metric): FavoriteRank[] => {
-      const value = metric.value(row);
-      if (value === null) return [];
-      // Posição: 1 + quantos times estão melhores (empate divide a posição).
-      const better = rows.filter((r) => {
-        const v = metric.value(r);
-        return v !== null && (metric.ascending ? v < value : v > value);
-      }).length;
-      const rank = better + 1;
-      const tone = rank === 1 ? 'first' : rank <= 3 ? 'top' : rank > rows.length - 3 ? 'bottom' : null;
-      const label = metric.ascending ? `Menos ${metric.title[0].toLowerCase()}${metric.title.slice(1)}` : metric.title;
-      return [{ metric, label, text: metric.format(value), rank, tone }];
-    });
-    return { team: row.team, row, ranks, total: rows.length };
+    if (!row) return { team: chosen, row: null, ranks: [], total: rows.length };
+    return { team: row.team, row, ranks: teamRanks(rows, chosen.id), total: rows.length };
   });
 
   /** Destaques: o líder de cada categoria no período escolhido (desempate pela nota média). */

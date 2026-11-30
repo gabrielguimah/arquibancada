@@ -1,5 +1,5 @@
 import { Fixture, FixtureEvent } from '../../../api/api-football';
-import { shortName } from '../utils/lineups';
+import { playerName } from '../../../shared/utils/player-name';
 import { goalSideOf, isGoal, minuteValue } from '../utils/match-header';
 import { FINISHED, PROGRESS } from '../../../shared/utils/fixture-status';
 
@@ -90,7 +90,7 @@ export function timeline(f: Fixture): TimelineItem[] {
     .map(({ e }) => e);
   const names = lineupNames(f);
   // Nome da escalação (mais curto) ou do evento, sempre com o primeiro nome abreviado ("C. Miguel").
-  const name = (p: { id: number | null; name: string | null }) => shortName((p.id !== null && names.get(p.id)) || p.name || '');
+  const name = (p: { id: number | null; name: string | null }) => playerName((p.id !== null && names.get(p.id)) || p.name || '');
   const goalSide = goalSideOf(f);
   const onPitch = new Set((f.lineups ?? []).flatMap((l) => l.startXI.map((s) => s.player.id)));
 

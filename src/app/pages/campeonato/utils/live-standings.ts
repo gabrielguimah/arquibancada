@@ -8,10 +8,10 @@ export const FINISHED = new Set(['FT', 'AET', 'PEN', 'AWD', 'WO']);
  * Classificação ao vivo: a da API mais os jogos que ela ainda não contou. A API só atualiza a
  * classificação um tempo depois do apito final, então entram aqui:
  * - jogos em andamento, com o placar do momento (pontos, saldo, gols e "Últimas 5" provisórios);
- * - jogos já encerrados que a API ainda não contou. Para saber quais, compara os jogos encerrados
- *   de cada time na temporada (`seasonFinished`) com os jogos disputados na classificação: se o time
- *   tem mais jogos encerrados que disputados, os mais recentes ainda não entraram. Sem essa lista,
- *   os encerrados são considerados já contados.
+ * - jogos já encerrados que a API ainda não contou (da rodada à mostra ou não). Para saber quais,
+ *   compara os jogos encerrados de cada time na temporada (`seasonFinished`) com os jogos disputados na
+ *   classificação: se o time tem mais jogos encerrados que disputados, os mais recentes ainda não
+ *   entraram. Sem essa lista, os encerrados são considerados já contados.
  *
  * Depois reordena pelos critérios do Brasileirão (pontos, vitórias, saldo, gols marcados; o resto
  * fica na ordem anterior). As zonas (Libertadores, rebaixamento…) acompanham a posição, não o time.
@@ -69,9 +69,11 @@ function uncounted(base: Standing[], known: Fixture[], seasonFinished: Fixture[]
   }
 
   // Do mais recente para o mais antigo; a API conta os dois times de uma vez, então os dois precisam faltar.
+  // Procura em todos os encerrados da temporada, não só nos da tela: com a rodada seguinte já à mostra, o
+  // jogo de ontem que a API ainda não contou (ex.: Corinthians x Grêmio, 29/11/2026) ficava de fora.
   const result: Fixture[] = [];
-  const recent = known
-    .filter((f) => FINISHED.has(f.fixture.status.short))
+  const recent = [...finished.values()]
+    .filter((f) => FINISHED.has(f.fixture.status.short) && f.goals.home != null && f.goals.away != null)
     .sort((a, b) => b.fixture.timestamp - a.fixture.timestamp);
   for (const f of recent) {
     const { home, away } = f.teams;

@@ -1,0 +1,415 @@
+@use '../../shared/styles/zones' as *;
+
+$muted: var(--muted);
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 16px 24px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--button-text);
+  text-decoration: none;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+/* Cabeçalho */
+
+.hero {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  img {
+    flex: none;
+    object-fit: contain;
+  }
+}
+
+.name {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 1.5rem;
+  }
+}
+
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+// Zona da posição atual, na cor dela (como a barrinha da classificação).
+.zone {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+@each $zone, $color in $zones {
+  .zone.#{$zone} {
+    background: $color;
+  }
+}
+
+.fav-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--button-bg);
+  color: var(--button-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--button-bg-hover);
+  }
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &.on mat-icon {
+    font-variation-settings: 'FILL' 1;
+  }
+}
+
+// Campanha: números lado a lado (no celular, em grade de 4).
+.facts {
+  display: grid;
+  grid-template-columns: repeat(7, auto) 1fr;
+  gap: 12px 24px;
+  margin: 0;
+
+  div {
+    display: grid;
+    gap: 2px;
+  }
+
+  dt {
+    font-size: 0.72rem;
+    color: $muted;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.form-fact {
+  justify-self: end;
+}
+
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 26px;
+}
+
+@media (max-width: 760px) {
+  .facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .form-fact {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .hero {
+    padding: 16px;
+  }
+
+  .identity {
+    flex-wrap: wrap;
+
+    img {
+      width: 52px;
+      height: 52px;
+    }
+  }
+
+  .name h1 {
+    font-size: 1.25rem;
+  }
+
+  // O botão do time do coração vai para a linha de baixo, na largura inteira.
+  .fav-toggle {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+/* Partes da página */
+
+// Abas: só no celular e em tela média.
+.tabs {
+  display: none;
+}
+
+// Computador: evolução e estatísticas à esquerda; jogos e destaques à direita; a tabela do elenco embaixo,
+// na largura inteira.
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-areas:
+    'resumo jogos'
+    'resumo elenco'
+    'tabela tabela';
+  grid-template-rows: auto 1fr auto;
+  gap: 20px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.col-resumo {
+  grid-area: resumo;
+}
+
+.col-jogos {
+  grid-area: jogos;
+}
+
+.col-elenco {
+  grid-area: elenco;
+}
+
+.col-tabela {
+  grid-area: tabela;
+  gap: 12px;
+}
+
+// Filtro do acumulado: metade da largura, como os de cada filtro na página de jogadores.
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Celular e tela média: uma parte por vez, pela aba; 12 px entre abas e cards, como nas outras páginas.
+@media (max-width: 1000px) {
+  .tabs {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .grid {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .col {
+    gap: 12px;
+  }
+
+  // A tabela do elenco vem logo depois dos destaques, na mesma aba.
+  .col-tabela {
+    margin-top: 12px;
+  }
+
+  .page[data-section='resumo'] .col:not(.col-resumo),
+  .page[data-section='jogos'] .col:not(.col-jogos),
+  .page[data-section='elenco'] .col:not(.col-elenco):not(.col-tabela) {
+    display: none;
+  }
+}
+
+/* Jogos: linhas de borda a borda no card, com um fio entre elas (como na página do campeonato). */
+
+.fixtures {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li + li {
+    border-top: 1px solid var(--line);
+  }
+}
+
+// Dia do jogo em cima da linha (como as faixas de dia da página do campeonato, mais baixas).
+.day {
+  display: block;
+  padding: 8px 16px 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $muted;
+}
+
+.message {
+  padding: 0 16px 14px;
+}
+
+/* Destaques do elenco */
+
+.leaders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 62px;
+    padding: 8px 16px;
+  }
+
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+}
+
+.photo {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: var(--line-strong);
+  object-fit: cover;
+}
+
+.who {
+  display: grid;
+  min-width: 0;
+
+  strong,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    font-size: 0.9rem;
+  }
+
+  small {
+    font-size: 0.72rem;
+    color: $muted;
+  }
+}
+
+.value {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Esqueleto */
+
+.sk-crest {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+}
+
+.sk-title {
+  width: 180px;
+  height: 24px;
+}
+
+.sk-place {
+  width: 120px;
+  height: 14px;
+}
+
+.sk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.sk-fact {
+  width: 52px;
+  height: 36px;
+}
+
+.sk-day {
+  display: block;
+  width: 110px;
+  height: 10px;
+  margin: 11px 16px 1px;
+}
+
+.sk-photo {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.who .sk {
+  display: block;
+}
+
+.sk-small {
+  width: 70px;
+  height: 9px;
+  margin-bottom: 5px;
+}
+
+.sk-name {
+  width: 120px;
+  height: 12px;
+}
+
+.sk-value {
+  width: 28px;
+  height: 16px;
+}

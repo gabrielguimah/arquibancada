@@ -1,0 +1,10 @@
+// Cores das zonas da classificação (Libertadores, pré-Libertadores, Sul-Americana, rebaixamento): azuis
+// saturados, um tom por zona, e o vermelho do rebaixamento. As mesmas na tabela e no gráfico de evolução.
+$red: #d62828;
+
+$zones: (
+  libertadores: #0040ff,
+  pre-libertadores: #3b82f6,
+  sulamericana: #0ea5e9,
+  rebaixamento: $red,
+);

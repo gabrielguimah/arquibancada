@@ -7,6 +7,7 @@ import { Card } from '../../../shared/components/card/card';
 import { Collapsible } from '../../../shared/components/collapsible/collapsible';
 import { FavoriteHeart } from '../../../shared/components/favorite-heart/favorite-heart';
 import { SIMULATIONS, TeamChances, formatChance } from '../utils/chances';
+import { RouterLink } from '@angular/router';
 
 /** Jogo que falta para um time: adversário, mando, data e, se está rolando, o placar do time. */
 export interface UpcomingGame {
@@ -63,7 +64,7 @@ const TIP_ROOM = 320;
  */
 @Component({
   selector: 'app-season-chances',
-  imports: [Card, Collapsible, Crest, FavoriteHeart, MatTooltip],
+  imports: [RouterLink, Card, Collapsible, Crest, FavoriteHeart, MatTooltip],
   templateUrl: './season-chances.html',
   styleUrl: './season-chances.scss',
   // Rolou a página: a lista ficaria solta no lugar antigo.

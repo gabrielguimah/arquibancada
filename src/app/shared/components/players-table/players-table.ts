@@ -2,12 +2,12 @@ import { Component, DestroyRef, computed, inject, input, linkedSignal, signal } 
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ApiFootball, PlayerRow, PlayerStats } from '../../../api/api-football';
-import { Card } from '../../../shared/components/card/card';
-import { Notice, NoticeMessage } from '../../../shared/components/notice/notice';
-import { Crest } from '../../../shared/directives/crest';
-import { PlayerPhoto } from '../../../shared/directives/player-photo';
-import { Pager } from '../../../shared/components/pager/pager';
-import { NO_RATING_CLASS, NO_RATING_LABEL, NO_RATING_TITLE, ratingClass } from '../../../shared/utils/rating';
+import { Card } from '../card/card';
+import { Notice, NoticeMessage } from '../notice/notice';
+import { Crest } from '../../directives/crest';
+import { PlayerPhoto } from '../../directives/player-photo';
+import { Pager } from '../pager/pager';
+import { NO_RATING_CLASS, NO_RATING_LABEL, NO_RATING_TITLE, ratingClass } from '../../utils/rating';
 import {
   Accumulation,
   PLAYER_TABS,
@@ -15,7 +15,7 @@ import {
   PlayerTab,
   columnValue,
   formatValue,
-} from '../utils/player-columns';
+} from '../../utils/player-columns';
 
 export const PAGE_SIZE = 10;
 // A tabela é montada em segundo plano no Worker; enquanto não fica pronta, tenta de novo.
@@ -34,11 +34,12 @@ interface Line {
 
 /**
  * Grade de jogadores: abas por tipo de estatística, totais ou médias (por jogo, por 90 minutos),
- * ordenação por qualquer coluna e paginação no rodapé. O filtro Regulares/Todos vem da página, que o
- * divide com o quadro de melhores notas.
+ * ordenação por qualquer coluna e paginação no rodapé. Os filtros vêm da página: Regulares/Todos e o
+ * acumulado na de jogadores; na página de um time, só o acumulado, com o elenco todo daquele time.
  */
 @Component({
   selector: 'app-players-table',
+  host: { '[class.one-team]': 'team() !== null' },
   imports: [Card, Crest, Notice, Pager, MatTooltip, PlayerPhoto],
   templateUrl: './players-table.html',
   styleUrl: './players-table.scss',
@@ -54,11 +55,15 @@ export class PlayersTable {
   regulars = input(true);
   /** Totais da temporada ou médias (por jogo, por 90 minutos): o filtro da página. */
   mode = input<Accumulation>('total');
+  /** Só o elenco deste time (sem a coluna do escudo); `null` mostra o campeonato todo. */
+  team = input<number | null>(null);
+  heading = input('Jogadores');
 
   /** Subtítulo do card: totais ou médias, e de quem (ex.: "Médias por jogo, só dos regulares"). */
   protected subtitle = computed(() => {
     const what = { total: 'Totais da temporada', game: 'Médias por jogo', p90: 'Médias por 90 minutos' }[this.mode()];
-    return `${what}, ${this.regulars() ? 'só dos regulares' : 'de todos os jogadores'}`;
+    const who = this.team() !== null ? 'do elenco todo' : this.regulars() ? 'só dos regulares' : 'de todos os jogadores';
+    return `${what}, ${who}`;
   });
 
   private data = signal<PlayerStats | null>(null);
@@ -67,7 +72,7 @@ export class PlayersTable {
   protected sort = signal<Sort>({ column: PLAYER_TABS[0].sort, ascending: false });
   // Volta para a primeira página quando muda o filtro, a aba, o modo ou a ordenação.
   protected page = linkedSignal({
-    source: () => [this.regulars(), this.tab(), this.mode(), this.sort()],
+    source: () => [this.regulars(), this.team(), this.tab(), this.mode(), this.sort()],
     computation: () => 1,
   });
 
@@ -80,8 +85,10 @@ export class PlayersTable {
     const { column, ascending } = this.sort();
     const sortColumn = tab.columns.find((c) => c.id === column) ?? tab.columns[0];
 
+    const team = this.team();
     const players = d.players.filter(
       (p) =>
+        (team === null || p.team.id === team) &&
         (!this.regulars() || p.appearances >= d.minAppearances) &&
         (!tab.goalkeepers || p.position === 'G'),
     );

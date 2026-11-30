@@ -1,0 +1,81 @@
+<app-card icon="show_chart" heading="Evolução na tabela" [subtitle]="subtitle()" [loading]="loading()">
+  <!-- O gráfico (desenhado na largura do card). Teclado: setas trocam a rodada em foco. -->
+  <div
+    #plot
+    class="plot"
+    [style.height.px]="height"
+    tabindex="0"
+    role="group"
+    [attr.aria-label]="team() ? 'Posição do ' + team()!.name + ' rodada a rodada (setas para navegar)' : null"
+    (keydown)="key($event)"
+    (blur)="focused.set(null)"
+  >
+    @if (loading()) {
+      <span class="sk sk-plot" aria-hidden="true"></span>
+    } @else if (width()) {
+      <svg [attr.width]="width()" [attr.height]="height" aria-hidden="true">
+        <!-- Faixas da classificação ao fundo, com a barrinha da cor da zona à esquerda (como na tabela). -->
+        @for (b of bands(); track b.id) {
+          <rect class="band" [class]="b.id" [attr.x]="pad.left" [attr.y]="b.y" [attr.width]="width() - pad.left - pad.right" [attr.height]="b.height" />
+          <rect class="band-edge" [class]="b.id" [attr.x]="pad.left - 4" [attr.y]="b.y" width="3" [attr.height]="b.height" rx="1.5" />
+        }
+        @for (t of rankTicks(); track t.rank) {
+          <line class="grid" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="t.y" [attr.y2]="t.y" />
+          <text class="axis" [attr.x]="pad.left - 9" [attr.y]="t.y" text-anchor="end" dominant-baseline="central">{{ t.rank }}º</text>
+        }
+        @for (t of roundTicks(); track t.round) {
+          <text class="axis" [attr.x]="t.x" [attr.y]="height - 6" text-anchor="middle">{{ t.round }}</text>
+        }
+
+        @if (focusPoint(); as p) {
+          <line class="crosshair" [attr.x1]="p.x" [attr.x2]="p.x" [attr.y1]="pad.top" [attr.y2]="height - pad.bottom" />
+        }
+        <path class="line" [attr.d]="path()" />
+        <!-- Ponto final (posição atual) com o rótulo; e o ponto da rodada em foco. -->
+        @if (last(); as p) {
+          <circle class="dot" [attr.cx]="p.x" [attr.cy]="p.y" r="4" />
+          <text class="end-label" [attr.x]="p.x + 9" [attr.y]="p.y" dominant-baseline="central">{{ p.rank }}º</text>
+        }
+        @if (focusPoint(); as p) {
+          <circle class="dot" [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" />
+        }
+        <!-- Alvo do ponteiro: o gráfico inteiro (a rodada mais perto fica em foco). -->
+        <rect
+          class="hit"
+          x="0"
+          y="0"
+          [attr.width]="width()"
+          [attr.height]="height"
+          (pointermove)="track($event)"
+          (pointerdown)="track($event)"
+          (pointerleave)="focused.set(null)"
+        />
+      </svg>
+
+      @if (focusPoint(); as p) {
+        <div class="tip" [class.left]="tipLeft()" [class.below]="p.y < height / 2" [style.left.px]="p.x" [style.top.px]="p.y" role="status">
+          <strong>{{ p.rank }}º</strong>
+          <span>Rodada {{ p.round }} · {{ p.points }} {{ p.points === 1 ? 'ponto' : 'pontos' }}</span>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Os mesmos números em tabela, para leitores de tela (dentro de uma caixa de 1 px: a tabela em si
+       não encolhe e esticava a página para baixo). -->
+  @if (team() && positions().length) {
+    <div class="sr-only">
+    <table>
+      <caption>Posição do {{ team()!.name }} ao fim de cada rodada</caption>
+      <thead>
+        <tr><th scope="col">Rodada</th><th scope="col">Posição</th><th scope="col">Pontos</th></tr>
+      </thead>
+      <tbody>
+        @for (p of positions(); track p.round) {
+          <tr><td>{{ p.round }}</td><td>{{ p.rank }}º</td><td>{{ p.points }}</td></tr>
+        }
+      </tbody>
+    </table>
+    </div>
+  }
+</app-card>
