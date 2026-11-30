@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, Observable, of } from 'rxjs';
 import { ApiFootball, Fixture, Standing } from '../../api/api-football';
@@ -37,9 +37,10 @@ function upcoming(home: number, away: number): Fixture {
 }
 
 // A página Campeonato tem bloco @defer (a tabela das chances): o TestBed precisa compilar antes (compileComponents).
-async function render(standings: Standing[], remaining: Observable<Fixture[]>) {
+async function render(standings: Standing[], remaining: Observable<Fixture[]>, defer = DeferBlockBehavior.Playthrough) {
   const empty = () => of([]);
   TestBed.configureTestingModule({
+    deferBlockBehavior: defer,
     imports: [Campeonato],
     providers: [
       provideRouter([]),
@@ -108,6 +109,19 @@ describe('Classificação: opção Chances', () => {
     fixture.detectChanges();
     expect(el.querySelector('app-season-chances')).toBeTruthy();
     expect(el.querySelector('#chances-titulo')?.textContent).toContain('Chances');
+  });
+
+  it('escolhida antes de a grade baixar (conexão lenta): esqueleto com as mesmas colunas', async () => {
+    const { fixture, chances, el } = await render(table(36), of([upcoming(1, 2), upcoming(3, 4)]), DeferBlockBehavior.Manual);
+    chances().click();
+    fixture.detectChanges();
+    const [block] = await fixture.getDeferBlocks();
+    await block.render(DeferBlockState.Loading);
+    expect(el.querySelector('app-season-chances')).toBeNull();
+    const skeleton = el.querySelector('[aria-label="Carregando chances"]');
+    expect(skeleton).toBeTruthy();
+    expect([...skeleton!.querySelectorAll('th')].map((th) => th.textContent?.trim())).toContain('Título');
+    expect(skeleton!.querySelectorAll('tbody tr').length).toBe(20);
   });
 
   it('abas do celular: começa em Jogos; Classificação e Chances trocam a grade', async () => {

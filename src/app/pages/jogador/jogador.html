@@ -1,5 +1,5 @@
 <div class="page" [attr.data-section]="section()">
-  <a class="back" routerLink="/jogadores"><mat-icon aria-hidden="true">chevron_left</mat-icon>Jogadores</a>
+  <a class="back-link" routerLink="/jogadores"><mat-icon aria-hidden="true">chevron_left</mat-icon>Jogadores</a>
 
   @if (statsMessage(); as m) {
     <app-card class="hero">
@@ -22,7 +22,10 @@
                 <img class="flag" retry [src]="flag" [alt]="country()!.name" [matTooltip]="country()!.name" width="21" height="14" />
               }
             </h1>
-            @if (fullName(); as full) {
+            <!-- O cadastro (nome completo, idade, país, altura) vem à parte: esqueleto no lugar até chegar. -->
+            @if (profile() === undefined) {
+              <span class="sk sk-full-name" aria-hidden="true"></span>
+            } @else if (fullName(); as full) {
               <p class="full-name">{{ full }}</p>
             }
             <p class="meta">
@@ -30,7 +33,9 @@
                 <img crest [src]="r.team.logo" alt="" width="18" height="18" />{{ r.team.name }}
               </a>
             </p>
-            @if (meta()) {
+            @if (profile() === undefined) {
+              <span class="sk sk-details" aria-hidden="true"></span>
+            } @else if (meta()) {
               <p class="details">{{ meta() }}</p>
             }
           </div>

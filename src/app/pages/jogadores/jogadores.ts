@@ -1,8 +1,9 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
 import { ApiFootball, Fixture, PlayerStat, RatedPlayer, Team, TopRated } from '../../api/api-football';
+import { retryWhileBuilding } from '../../api/retry';
 import { LiveFixtures } from '../../shared/services/live-fixtures';
 import { withLiveEvents } from './utils/live-leaders';
 import { Card } from '../../shared/components/card/card';
@@ -22,8 +23,6 @@ import { formatRating, ratingClass } from '../../shared/utils/rating';
 const PAGE_SIZE = 10;
 // Fração dos jogos de quem mais jogou exigida no filtro "Regulares".
 const REGULAR_FRACTION = 0.5;
-// O ranking de notas é montado em segundo plano no Worker; enquanto não fica pronto, tenta de novo.
-const RATED_RETRY_MS = 60_000;
 // Com jogo a contar (rolando, ou que acabou e o Worker ainda não somou), busca a artilharia de novo neste
 // intervalo; os lances dos jogos rolando entram na hora, pelos jogos ao vivo (a cada 15 s).
 const LEADERS_REFRESH_MS = 60_000;
@@ -76,7 +75,6 @@ interface Source<T> {
 })
 export class Jogadores {
   private api = inject(ApiFootball);
-  private retry?: ReturnType<typeof setTimeout>;
 
   protected filter = signal<Filter>('regulares');
 
@@ -174,10 +172,7 @@ export class Jogadores {
     const refresh = setInterval(() => {
       if (this.live.byId().size || this.uncounted().length) this.loadLeaders();
     }, LEADERS_REFRESH_MS);
-    inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.retry);
-      clearInterval(refresh);
-    });
+    inject(DestroyRef).onDestroy(() => clearInterval(refresh));
 
     this.loadLeaders();
     this.loadRated();
@@ -198,18 +193,20 @@ export class Jogadores {
     });
   }
 
+  /** Ranking de notas, montado em segundo plano no Worker: enquanto não fica pronto, avisa e tenta de novo. */
   private loadRated() {
-    this.api.topRated().subscribe({
-      next: (data) => this.rated.set({ data, message: null }),
-      error: (err: HttpErrorResponse) => {
-        if (err.status === 503) {
-          this.rated.set({ data: null, message: { kind: 'wait', text: 'Ranking de notas sendo montado. Ele aparece aqui em alguns minutos.' } });
-          this.retry = setTimeout(() => this.loadRated(), RATED_RETRY_MS);
-        } else {
-          this.rated.set({ data: null, message: FAILED });
-        }
-      },
-    });
+    this.api
+      .topRated()
+      .pipe(
+        retryWhileBuilding(() =>
+          this.rated.set({ data: null, message: { kind: 'wait', text: 'Ranking de notas sendo montado. Ele aparece aqui em alguns minutos.' } }),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe({
+        next: (data) => this.rated.set({ data, message: null }),
+        error: () => this.rated.set({ data: null, message: FAILED }),
+      });
   }
 
   protected pagesOf(b: Board): number {

@@ -41,13 +41,8 @@ import { PLAYER_PLACEHOLDER, CoachPhoto } from '../../../../shared/directives/pl
     }
 
     .mini {
-      box-sizing: border-box;
       width: 28px;
       height: 28px;
-      border: 1.5px solid #fff;
-      border-radius: 50%;
-      background: var(--line-strong);
-      object-fit: cover;
     }
   `,
 })

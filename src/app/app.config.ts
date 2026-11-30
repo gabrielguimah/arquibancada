@@ -6,7 +6,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { PreloadAllModules, provideRouter, withPreloading } from '@angular/router';
 
 import { routes } from './app.routes';
-import { retryTransientErrors } from './api/retry';
+import { retryTransientErrors, shareInFlightRequests } from './api/retry';
 import { BOOT_SVG } from './shared/utils/boot.svg';
 
 export const appConfig: ApplicationConfig = {
@@ -14,8 +14,9 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     // Depois da primeira página, baixa as outras em segundo plano: trocar de aba não espera o download.
     provideRouter(routes, withPreloading(PreloadAllModules)),
-    // Falha passageira ao buscar no Worker: tenta de novo antes de mostrar erro.
-    provideHttpClient(withFetch(), withInterceptors([retryTransientErrors])),
+    // Pedidos iguais ao mesmo tempo viram um só; falha passageira ao buscar no Worker: tenta de novo antes de
+    // mostrar erro (a nova tentativa também é compartilhada).
+    provideHttpClient(withFetch(), withInterceptors([shareInFlightRequests, retryTransientErrors])),
     // Dicas (matTooltip) no site todo. No toque, o Material bloqueia a rolagem que começa em cima do elemento
     // com dica (touch-action: none) para abrir no toque longo: com dicas em células de tabela, cartões de jogo
     // e jogadores no campo, a página não rolava. Desligado: no celular, abrem só as dicas que abrem no toque

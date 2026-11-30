@@ -498,20 +498,19 @@ export class ApiFootball {
     ).pipe(map((parts) => renameFixtures(parts.flat())));
   }
 
-  /**
-   * Jogos encerrados da temporada (só para a classificação ao vivo saber quais a API já contou).
-   * Mesma chave que o Worker usa nas estatísticas dos times, então o cache é compartilhado.
-   */
   /** Jogos da temporada que ainda não começaram (inclui adiados e sem data): base das chances. */
   remainingFixtures(): Observable<Fixture[]> {
     return this.get<Fixture[]>('fixtures', { status: 'NS-TBD-PST' }).pipe(map(renameFixtures));
   }
 
+  /**
+   * Jogos encerrados da temporada (só para a classificação ao vivo saber quais a API já contou).
+   * Mesma chave que o Worker usa nas estatísticas dos times, então o cache é compartilhado.
+   */
   finishedFixtures(): Observable<Fixture[]> {
     return this.get<Fixture[]>('fixtures', { status: 'FT-AET-PEN' }).pipe(map(renameFixtures));
   }
 
-  /** Desfalques (lesionados, suspensos, dúvidas) dos dois times de uma partida. */
   /**
    * Canais de transmissão dos jogos da Série A num dia (AAAA-MM-DD, Brasília), do site da CBF. Lista vazia
    * se a CBF não tiver ou falhar.
@@ -523,6 +522,7 @@ export class ApiFootball {
     );
   }
 
+  /** Desfalques (lesionados, suspensos, dúvidas) dos dois times de uma partida. */
   injuries(fixtureId: number): Observable<Injury[]> {
     return this.http
       .get<ApiResponse<Injury[]>>(`${API_URL}/injuries`, { params: { fixture: fixtureId } })

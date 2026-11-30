@@ -15,7 +15,7 @@ import { LiveFixtures } from '../../shared/services/live-fixtures';
 import { RoundNav } from '../../shared/components/round-nav/round-nav';
 import { FINISHED, liveStandings } from './utils/live-standings';
 import { OVER, roundStarted } from '../../shared/utils/fixture-status';
-import { ChanceZone, SimMatch, simulateChances } from './utils/chances';
+import { CHANCE_COLUMNS, ChanceZone, SimMatch, simulateChances } from './utils/chances';
 import type { ChanceRow, UpcomingGame } from './season-chances/season-chances';
 import { SeasonChances } from './season-chances/season-chances';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -467,6 +467,8 @@ export class Campeonato {
   // Uma rodada tem 10 jogos; 6 cards de esqueleto já preenchem a tela.
   protected skeletonCards = [0, 1, 2, 3, 4, 5];
   protected skeletonStandings = Array.from({ length: 20 }, (_, i) => i);
+  /** Colunas do esqueleto da grade das chances: as mesmas que ela vai mostrar. */
+  protected skeletonChanceColumns = computed(() => CHANCE_COLUMNS.filter((c) => c.key === 'title' || this.chances()?.columns.has(c.key)));
   // Linhas antes das quais o esqueleto põe um título de zona (1º, 5º, 7º e 17º: as zonas de sempre).
   protected skeletonZones = [0, 4, 6, 16];
 

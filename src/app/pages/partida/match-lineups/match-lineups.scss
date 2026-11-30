@@ -345,13 +345,9 @@ $muted: var(--muted);
   height: var(--photo, 40px);
 
   .player {
-    box-sizing: border-box;
     width: var(--photo, 40px);
     height: var(--photo, 40px);
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: var(--line-strong);
-    object-fit: cover;
+    border-width: 2px;
   }
 
   .rating {

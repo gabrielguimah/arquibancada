@@ -360,6 +360,43 @@ html {
   }
 }
 
+// Foto de jogador ou técnico (diretivas playerPhoto e coachPhoto): círculo com borda branca fina e fundo
+// cinza enquanto carrega. O tamanho (e a borda mais grossa das fotos grandes) fica em cada lugar.
+.person-photo {
+  box-sizing: border-box;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: var(--line-strong);
+  object-fit: cover;
+}
+
+// "Voltar" no topo das páginas de time, jogador e partida.
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--button-text);
+  text-decoration: none;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
 // Escudo ao lado do nome do time: também leva à página do time. Fica fora do teclado e dos leitores de tela
 // (`tabindex="-1"` e `aria-hidden`), que já chegam lá pelo link do nome.
 .crest-link {

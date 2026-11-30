@@ -13,7 +13,8 @@ export const PLAYER_PLACEHOLDER = 'player-placeholder.png';
  */
 @Directive({
   selector: 'img[playerPhoto]',
-  host: { '(error)': 'fallback($event)' },
+  // Círculo com borda branca (estilo global `.person-photo`); o tamanho fica em cada lugar.
+  host: { class: 'person-photo', '(error)': 'fallback($event)' },
 })
 export class PlayerPhoto {
   protected fallback(event: Event) {
@@ -109,7 +110,7 @@ export function isApiPlaceholder(img: HTMLImageElement): boolean {
  */
 @Directive({
   selector: 'img[coachPhoto]',
-  host: { crossorigin: 'anonymous', '(error)': 'fallback($event)', '(load)': 'check($event)' },
+  host: { class: 'person-photo', crossorigin: 'anonymous', '(error)': 'fallback($event)', '(load)': 'check($event)' },
 })
 export class CoachPhoto {
   protected fallback(event: Event) {

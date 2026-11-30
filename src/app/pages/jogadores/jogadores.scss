@@ -114,14 +114,8 @@ $row-height: 51px;
 
   .player-link img {
     display: block;
-    box-sizing: border-box;
     width: 36px;
     height: 36px;
-    // Borda fina branca, como a da estrela de melhor da rodada.
-    border: 1.5px solid #fff;
-    border-radius: 50%;
-    background: var(--line-strong);
-    object-fit: cover;
   }
 
   .badge {

@@ -6,22 +6,6 @@ $muted: var(--muted);
   padding: 16px 16px 24px;
 }
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  margin-bottom: 12px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--button-text);
-  text-decoration: none;
-
-  mat-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
-  }
-}
-
 /* Cabeçalho */
 
 .hero {
@@ -39,13 +23,9 @@ $muted: var(--muted);
 // Foto com a borda branca dos outros quadros, um pouco maior.
 .photo {
   flex: none;
-  box-sizing: border-box;
   width: 72px;
   height: 72px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: var(--line-strong);
-  object-fit: cover;
+  border-width: 2px;
 }
 
 .name {
@@ -337,6 +317,23 @@ a.line {
   width: 72px;
   height: 72px;
   border-radius: 50%;
+}
+
+// Linhas do cadastro (nome completo; posição, idade e altura) enquanto ele carrega.
+.sk-full-name {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  height: 12px;
+  margin: 3px 0 2px;
+}
+
+.sk-details {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  height: 14px;
+  margin-top: 4px;
 }
 
 .sk-title {

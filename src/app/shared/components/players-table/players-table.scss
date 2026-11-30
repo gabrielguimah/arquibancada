@@ -128,13 +128,8 @@ $team-width: 42px;
 
 .photo {
   flex-shrink: 0;
-  box-sizing: border-box;
   width: 28px;
   height: 28px;
-  border: 1.5px solid #fff;
-  border-radius: 50%;
-  background: var(--line-strong);
-  object-fit: cover;
 }
 
 .rank,

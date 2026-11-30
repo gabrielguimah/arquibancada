@@ -1,8 +1,9 @@
-import { Component, DestroyRef, computed, inject, input, linkedSignal, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { ApiFootball, PlayerRow, PlayerStats } from '../../../api/api-football';
+import { retryWhileBuilding } from '../../../api/retry';
 import { Card } from '../card/card';
 import { Notice, NoticeMessage } from '../notice/notice';
 import { Crest } from '../../directives/crest';
@@ -19,8 +20,6 @@ import {
 } from '../../utils/player-columns';
 
 export const PAGE_SIZE = 10;
-// A tabela é montada em segundo plano no Worker; enquanto não fica pronta, tenta de novo.
-const RETRY_MS = 60_000;
 
 interface Sort {
   column: string;
@@ -47,7 +46,6 @@ interface Line {
 })
 export class PlayersTable {
   private api = inject(ApiFootball);
-  private retry?: ReturnType<typeof setTimeout>;
 
   protected tabs = PLAYER_TABS;
   protected skeleton = Array.from({ length: 10 }, (_, i) => i);
@@ -122,25 +120,20 @@ export class PlayersTable {
   protected empty = computed(() => this.lines()?.length === 0);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.retry));
-    this.load();
-  }
-
-  private load() {
-    this.api.playerStats().subscribe({
-      next: (d) => {
-        this.data.set(d);
-        this.message.set(null);
-      },
-      error: (err: HttpErrorResponse) => {
-        if (err.status === 503) {
-          this.message.set({ kind: 'wait', text: 'Tabela de jogadores sendo montada. Ela aparece aqui em alguns minutos.' });
-          this.retry = setTimeout(() => this.load(), RETRY_MS);
-        } else {
-          this.message.set({ kind: 'error', text: 'Não foi possível carregar.' });
-        }
-      },
-    });
+    // A tabela é montada em segundo plano no Worker; enquanto não fica pronta, avisa e tenta de novo.
+    this.api
+      .playerStats()
+      .pipe(
+        retryWhileBuilding(() => this.message.set({ kind: 'wait', text: 'Tabela de jogadores sendo montada. Ela aparece aqui em alguns minutos.' })),
+        takeUntilDestroyed(),
+      )
+      .subscribe({
+        next: (d) => {
+          this.data.set(d);
+          this.message.set(null);
+        },
+        error: () => this.message.set({ kind: 'error', text: 'Não foi possível carregar.' }),
+      });
   }
 
   protected selectTab(tab: PlayerTab) {

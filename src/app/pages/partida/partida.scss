@@ -94,26 +94,6 @@ app-section-tabs {
   }
 }
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  margin-bottom: 12px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--button-text);
-  text-decoration: none;
-
-  mat-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
-  }
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
 .header {
   display: grid;
   gap: 14px;

@@ -1,12 +1,12 @@
-import { Component, DestroyRef, computed, effect, inject, linkedSignal, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { ApiFootball, PlayerGame, PlayerStats } from '../../api/api-football';
+import { retryWhileBuilding } from '../../api/retry';
 import { Card } from '../../shared/components/card/card';
 import { FiltersPanel } from '../../shared/components/filters-panel/filters-panel';
 import { FormChip, FormResult } from '../../shared/components/form-chip/form-chip';
@@ -27,8 +27,6 @@ import { RatingChart } from './rating-chart/rating-chart';
 import { SectionDef, sectionRows, sectionsFor } from './utils/player-sections';
 
 const GAMES_PAGE = 10;
-// A tabela é montada em segundo plano no Worker; enquanto não fica pronta, tenta de novo.
-const RETRY_MS = 60_000;
 
 type Section = 'jogos' | 'estatisticas';
 
@@ -177,10 +175,7 @@ export class Jogador {
     return this.lines()?.slice(start, start + GAMES_PAGE) ?? null;
   });
 
-  private retry?: ReturnType<typeof setTimeout>;
-
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.retry));
     this.loadStats();
     const title = inject(Title);
     effect(() => {
@@ -190,21 +185,23 @@ export class Jogador {
     });
   }
 
+  /** Tabela de jogadores, montada em segundo plano no Worker: enquanto não fica pronta, avisa e tenta de novo. */
   private loadStats() {
-    this.api.playerStats().subscribe({
-      next: (s) => {
-        this.stats.set(s);
-        this.statsMessage.set(null);
-      },
-      error: (err: HttpErrorResponse) => {
-        if (err.status === 503) {
-          this.statsMessage.set({ kind: 'wait', text: 'Números dos jogadores sendo montados. Eles aparecem aqui em alguns minutos.' });
-          this.retry = setTimeout(() => this.loadStats(), RETRY_MS);
-        } else {
-          this.statsMessage.set({ kind: 'error', text: 'Não foi possível carregar os números do jogador.' });
-        }
-      },
-    });
+    this.api
+      .playerStats()
+      .pipe(
+        retryWhileBuilding(() =>
+          this.statsMessage.set({ kind: 'wait', text: 'Números dos jogadores sendo montados. Eles aparecem aqui em alguns minutos.' }),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe({
+        next: (s) => {
+          this.stats.set(s);
+          this.statsMessage.set(null);
+        },
+        error: () => this.statsMessage.set({ kind: 'error', text: 'Não foi possível carregar os números do jogador.' }),
+      });
   }
 
   protected ratingClass = ratingClass;

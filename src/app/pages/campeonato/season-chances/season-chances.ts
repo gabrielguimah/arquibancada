@@ -6,7 +6,7 @@ import { formatNumber } from '../../../shared/utils/number-format';
 import { Card } from '../../../shared/components/card/card';
 import { Collapsible } from '../../../shared/components/collapsible/collapsible';
 import { FavoriteHeart } from '../../../shared/components/favorite-heart/favorite-heart';
-import { SIMULATIONS, TeamChances, formatChance } from '../utils/chances';
+import { CHANCE_COLUMNS, ChanceColumn, ChanceKey, SIMULATIONS, TeamChances, formatChance } from '../utils/chances';
 import { RouterLink } from '@angular/router';
 
 /** Jogo que falta para um time: adversário, mando, data e, se está rolando, o placar do time. */
@@ -28,13 +28,6 @@ export interface ChanceRow {
   chances: TeamChances;
 }
 
-type ChanceKey = keyof TeamChances;
-
-interface ChanceColumn {
-  key: ChanceKey;
-  label: string;
-  short: string;
-}
 
 /** Lista dos jogos escondidos atrás do "+N", perto dele (`x`, `y` na tela). */
 interface GamesTip {
@@ -46,12 +39,6 @@ interface GamesTip {
   below: boolean;
 }
 
-const COLUMNS: ChanceColumn[] = [
-  { key: 'title', label: 'Título', short: 'Tít.' },
-  { key: 'libertadores', label: 'Libertadores', short: 'Lib.' },
-  { key: 'sulamericana', label: 'Sul-Americana', short: 'Sul.' },
-  { key: 'relegation', label: 'Rebaixamento', short: 'Reb.' },
-];
 
 // Jogos com escudo na linha (os próximos 5); o resto fica no "+N" (no começo do campeonato são 38).
 const SHOWN_GAMES = 5;
@@ -73,11 +60,11 @@ const TIP_ROOM = 320;
 export class SeasonChances {
   rows = input.required<ChanceRow[]>();
   /** Zonas que existem na tabela (sem Sul-Americana, por exemplo, a coluna some). */
-  zones = input<Set<ChanceKey>>(new Set(COLUMNS.map((c) => c.key)));
+  zones = input<Set<ChanceKey>>(new Set(CHANCE_COLUMNS.map((c) => c.key)));
   /** Há jogo rolando: as chances mudam com os placares. */
   live = input(false);
 
-  protected columns = computed(() => COLUMNS.filter((c) => c.key === 'title' || this.zones().has(c.key)));
+  protected columns = computed(() => CHANCE_COLUMNS.filter((c) => c.key === 'title' || this.zones().has(c.key)));
   protected simulations = formatNumber(SIMULATIONS);
   /** Como as chances são calculadas, no tooltip do ícone de informação do título. */
   /** Como as chances são calculadas, em uma linha (com jogo rolando, avisa que os placares entram). */

@@ -75,6 +75,38 @@
       @if (showChances()) {
         <app-season-chances [rows]="chances()!.rows" [zones]="chances()!.columns" [live]="chances()!.live" />
       }
+    } @loading (after 100ms; minimum 300ms) {
+      <!-- Escolhida antes de a grade terminar de baixar (conexão lenta): esqueleto com as mesmas colunas. -->
+      <app-card class="table-card" icon="casino" heading="Chances" [loading]="true" [flush]="true">
+        <div class="table-wrap" aria-busy="true" aria-label="Carregando chances">
+          <table aria-hidden="true">
+            <thead>
+              <tr>
+                <th class="pos">#</th>
+                <th class="clube">Clube</th>
+                <th class="pts">Pts</th>
+                @for (c of skeletonChanceColumns(); track c.key) {
+                  <th>{{ c.label }}</th>
+                }
+                <th>Próximos jogos</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of skeletonStandings; track i) {
+                <tr class="sk-row">
+                  <td class="pos"><span class="sk sk-pos"></span></td>
+                  <td class="clube"><span class="sk sk-crest-sm"></span><span class="sk sk-club"></span></td>
+                  <td><span class="sk sk-num"></span></td>
+                  @for (c of skeletonChanceColumns(); track c.key) {
+                    <td><span class="sk sk-num"></span></td>
+                  }
+                  <td><span class="sk sk-form"></span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </app-card>
     }
     @if (showChances()) {
       <!-- Grade das chances: acima. -->

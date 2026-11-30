@@ -8,22 +8,6 @@ $muted: var(--muted);
   padding: 16px 16px 24px;
 }
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  margin-bottom: 12px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--button-text);
-  text-decoration: none;
-
-  mat-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
-  }
-}
-
 /* Cabeçalho */
 
 .hero {
@@ -324,13 +308,8 @@ $muted: var(--muted);
 
 .photo {
   display: block;
-  box-sizing: border-box;
   width: 36px;
   height: 36px;
-  border: 1.5px solid #fff;
-  border-radius: 50%;
-  background: var(--line-strong);
-  object-fit: cover;
 }
 
 .who {

@@ -167,3 +167,19 @@ export function formatChance(p: number): string {
   if (p > 0.995) return '>99%';
   return `${Math.round(p * 100)}%`;
 }
+
+export type ChanceKey = keyof TeamChances;
+
+export interface ChanceColumn {
+  key: ChanceKey;
+  label: string;
+  short: string;
+}
+
+/** Colunas da grade das chances (a grade e o esqueleto dela na página do campeonato usam as mesmas). */
+export const CHANCE_COLUMNS: ChanceColumn[] = [
+  { key: 'title', label: 'Título', short: 'Tít.' },
+  { key: 'libertadores', label: 'Libertadores', short: 'Lib.' },
+  { key: 'sulamericana', label: 'Sul-Americana', short: 'Sul.' },
+  { key: 'relegation', label: 'Rebaixamento', short: 'Reb.' },
+];

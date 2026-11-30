@@ -97,13 +97,9 @@ $muted: var(--muted);
   height: 44px;
 
   .player {
-    box-sizing: border-box;
     width: 44px;
     height: 44px;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: var(--line-strong);
-    object-fit: cover;
+    border-width: 2px;
   }
 
   // Escudo do time no canto de baixo, à esquerda, centralizado no círculo branco (tamanhos pares: o
