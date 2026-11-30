@@ -70,6 +70,8 @@
                 <span [class]="ratingClass(p.rating) + ' rating'">{{ ratingLabel(p) }}</span>
               </span>
               <span class="name">{{ p.player.name }}</span>
+              <!-- O jogador inteiro leva à página dele (o tooltip continua no passar do mouse). -->
+              <a class="spot-link" [routerLink]="['/jogadores', p.player.id]" [attr.aria-label]="tip(p)"></a>
             </li>
           }
         </ol>

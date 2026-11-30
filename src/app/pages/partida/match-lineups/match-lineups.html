@@ -28,6 +28,10 @@
                         <span class="number">{{ p.number }}</span>
                         {{ p.captain ? '(c) ' : '' }}{{ p.name }}
                       </span>
+                      @if (p.id) {
+                        <!-- Link por cima do jogador inteiro (foto, ícones e nome): leva à página dele. -->
+                        <a class="player-link" [routerLink]="['/jogadores', p.id]" [attr.aria-label]="tip(p)"></a>
+                      }
                     </li>
                   }
                 </ol>
@@ -86,8 +90,10 @@
 <!-- Faixa do time acima (mandante) e abaixo (visitante) do campo: escudo, nome, nota média e formação. -->
 <ng-template #teamBar let-t let-side="side">
   <div class="team-bar" [class]="side">
-    <img crest [src]="t.team.logo" alt="" width="22" height="22" />
-    <strong>{{ t.team.name }}</strong>
+    <a class="team team-link" [routerLink]="['/times', t.team.id]">
+      <img crest [src]="t.team.logo" alt="" width="22" height="22" />
+      <strong>{{ t.team.name }}</strong>
+    </a>
     @if (t.rating !== null) {
       <span [class]="ratingClass(t.rating) + ' team-rating'" matTooltip="Nota média do time">{{ formatRating(t.rating) }}</span>
     }

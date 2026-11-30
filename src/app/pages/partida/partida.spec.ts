@@ -42,13 +42,13 @@ describe('Lances do cabeçalho', () => {
     ]);
     expect(highlights(f)).toEqual({
       home: [
-        { kind: 'goal', name: 'Tiquinho Soares', minutes: ["45+2' (P)", "81'"] },
-        { kind: 'red', name: 'Barboza', minutes: ["70'"] },
+        { kind: 'goal', id: null, name: 'Tiquinho Soares', minutes: ["45+2' (P)", "81'"] },
+        { kind: 'red', id: null, name: 'Barboza', minutes: ["70'"] },
       ],
       away: [
-        { kind: 'goal', name: 'Pedro Lima', minutes: ["28'"] },
-        { kind: 'missed', name: 'Calleri', minutes: ["60'"] },
-        { kind: 'red', name: 'Arboleda', minutes: ["88'"] },
+        { kind: 'goal', id: null, name: 'Pedro Lima', minutes: ["28'"] },
+        { kind: 'missed', id: null, name: 'Calleri', minutes: ["60'"] },
+        { kind: 'red', id: null, name: 'Arboleda', minutes: ["88'"] },
       ],
     });
   });
@@ -65,10 +65,10 @@ describe('Lances do cabeçalho', () => {
   it('gol contra fica do lado de quem se beneficiou, conferindo com o placar', () => {
     // A API marcou o gol contra no time do jogador (Botafogo), mas o placar diz que foi do São Paulo.
     const f = match([0, 1], [goal(botafogo, 'Bastos', 30, 'Own Goal')]);
-    expect(highlights(f).away).toEqual([{ kind: 'goal', name: 'Bastos', minutes: ["30' (GC)"] }]);
+    expect(highlights(f).away).toEqual([{ kind: 'goal', id: null, name: 'Bastos', minutes: ["30' (GC)"] }]);
     // Se a API já marcou no time beneficiado, fica onde está.
     const g = match([0, 1], [goal(saoPaulo, 'Bastos', 30, 'Own Goal')]);
-    expect(highlights(g).away).toEqual([{ kind: 'goal', name: 'Bastos', minutes: ["30' (GC)"] }]);
+    expect(highlights(g).away).toEqual([{ kind: 'goal', id: null, name: 'Bastos', minutes: ["30' (GC)"] }]);
   });
 });
 

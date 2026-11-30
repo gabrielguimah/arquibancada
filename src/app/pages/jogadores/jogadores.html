@@ -51,14 +51,19 @@
           @for (r of visible(b); track r.id) {
             <li class="row">
               <span class="rank">{{ r.rank }}</span>
+              <!-- Foto leva ao jogador e o escudo, ao time (no teclado, pelos links do nome e do time ao lado). -->
               <span class="photo">
-                <img playerPhoto [src]="r.photo" alt="" width="36" height="36" loading="lazy" />
+                <a class="player-link" [routerLink]="['/jogadores', r.id]" tabindex="-1" aria-hidden="true">
+                  <img playerPhoto [src]="r.photo" alt="" width="36" height="36" loading="lazy" />
+                </a>
                 <!-- Escudo num círculo (o fundo fica em volta: o escudo é centralizado pela diretiva crest). -->
-                <span class="badge"><img crest [src]="r.team.logo" alt="" width="16" height="16" loading="lazy" /></span>
+                <a class="badge" [routerLink]="['/times', r.team.id]" tabindex="-1" aria-hidden="true">
+                  <img crest [src]="r.team.logo" alt="" width="16" height="16" loading="lazy" />
+                </a>
               </span>
               <span class="who">
-                <strong>{{ r.name }}</strong>
-                <small>{{ r.team.name }} · {{ r.detail }}</small>
+                <strong><a class="team-link" [routerLink]="['/jogadores', r.id]">{{ r.name }}</a></strong>
+                <small><a class="team-link" [routerLink]="['/times', r.team.id]">{{ r.team.name }}</a> · {{ r.detail }}</small>
               </span>
               @if (b.rating) {
                 <span [class]="ratingClass(r.value)">{{ formatRating(r.value) }}</span>

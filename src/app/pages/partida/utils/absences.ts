@@ -5,6 +5,8 @@ import { PLAYER_PLACEHOLDER } from '../../../shared/directives/player-photo';
 /** Desfalque como aparece na lista: nome curto, motivo em português e o ícone. */
 export interface Absence {
   key: string;
+  /** Para o link à página do jogador; `null` se a API não tem o jogador cadastrado. */
+  id: number | null;
   name: string;
   photo: string;
   /** Motivo traduzido ("Lesão no joelho", "Suspenso (3º amarelo)"); `null` se a API não disse. */
@@ -103,6 +105,7 @@ export function absences(injuries: Injury[], teamId: number, lineup?: Set<string
     const reason = player.reason?.trim().toLowerCase() ?? '';
     list.push({
       key,
+      id: player.id || null,
       name: playerName(player.name),
       photo: player.photo || PLAYER_PLACEHOLDER,
       reason: player.reason ? (REASONS[reason] ?? player.reason) : null,

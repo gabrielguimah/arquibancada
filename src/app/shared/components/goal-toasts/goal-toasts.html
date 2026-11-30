@@ -13,7 +13,13 @@
         </p>
         <p class="scorer">
           <mat-icon class="line-icon" aria-hidden="true">sports_soccer</mat-icon>
-          <strong>{{ t.goal.player.name }}</strong>
+          <strong>
+            @if (t.goal.player.id) {
+              <a class="team-link" [routerLink]="['/jogadores', t.goal.player.id]">{{ t.goal.player.name }}</a>
+            } @else {
+              {{ t.goal.player.name }}
+            }
+          </strong>
           {{ t.minute }}
           @if (t.kind === 'penalty') {
             (pênalti)
@@ -26,7 +32,12 @@
         } @else if (t.goal.assist.name) {
           <p class="assist">
             <mat-icon class="line-icon" svgIcon="chuteira" aria-hidden="true" />
-            Assistência: {{ t.goal.assist.name }}
+            Assistência:
+            @if (t.goal.assist.id) {
+              <a class="team-link" [routerLink]="['/jogadores', t.goal.assist.id]">{{ t.goal.assist.name }}</a>
+            } @else {
+              {{ t.goal.assist.name }}
+            }
           </p>
         }
         <p class="score">

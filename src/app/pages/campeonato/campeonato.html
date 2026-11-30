@@ -119,7 +119,9 @@
                   <td class="clube">
                     <!-- Escudo com as posições ganhas/perdidas no canto superior direito, num círculo. -->
                     <span class="crest-wrap">
-                      <img crest [src]="s.team.logo" alt="" width="26" height="26" loading="lazy" />
+                      <a class="crest-link" [routerLink]="['/times', s.team.id]" tabindex="-1" aria-hidden="true">
+                        <img crest [src]="s.team.logo" alt="" width="26" height="26" loading="lazy" />
+                      </a>
                       @if (s.change) {
                         <small
                           class="move"

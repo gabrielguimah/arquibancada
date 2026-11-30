@@ -107,7 +107,13 @@ $row-height: 51px;
   width: 36px;
   height: 36px;
 
-  > img:first-child {
+  .player-link {
+    display: block;
+    border-radius: 50%;
+  }
+
+  .player-link img {
+    display: block;
     box-sizing: border-box;
     width: 36px;
     height: 36px;

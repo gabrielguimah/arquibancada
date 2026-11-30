@@ -6,6 +6,7 @@ import { Crest } from '../../../../shared/directives/crest';
 import { PlayerPhoto } from '../../../../shared/directives/player-photo';
 import { Absence } from '../../utils/absences';
 import { MatTooltip } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 
 /**
  * Desfalques de um time (lesionados, suspensos e dúvidas), com o motivo de cada um. Fechado por padrão
@@ -13,7 +14,7 @@ import { MatTooltip } from '@angular/material/tooltip';
  */
 @Component({
   selector: 'app-match-absences',
-  imports: [MatTooltip, Collapsible, Crest, MatIcon, PlayerPhoto],
+  imports: [MatTooltip, Collapsible, Crest, MatIcon, PlayerPhoto, RouterLink],
   templateUrl: './match-absences.html',
   styleUrl: './match-absences.scss',
 })

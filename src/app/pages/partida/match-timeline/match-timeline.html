@@ -41,13 +41,23 @@
               <span class="score">{{ item.score }}</span>
             }
             <span class="text">
-              <strong>{{ item.main }}</strong>
+              <strong>
+                @if (item.mainId) {
+                  <a class="team-link" [routerLink]="['/jogadores', item.mainId]">{{ item.main }}</a>
+                } @else {
+                  {{ item.main }}
+                }
+              </strong>
               @if (item.secondary) {
                 <span class="secondary">
                   @if (item.assist) {
                     <mat-icon class="assist" svgIcon="chuteira" aria-label="Assistência" />
                   }
-                  {{ item.secondary }}
+                  @if (item.secondaryId) {
+                    <a class="team-link" [routerLink]="['/jogadores', item.secondaryId]">{{ item.secondary }}</a>
+                  } @else {
+                    {{ item.secondary }}
+                  }
                 </span>
               }
             </span>

@@ -1,5 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiFootball, Fixture, PlayerStat, RatedPlayer, Team, TopRated } from '../../api/api-football';
 import { LiveFixtures } from '../../shared/services/live-fixtures';
@@ -69,7 +70,7 @@ interface Source<T> {
 
 @Component({
   selector: 'app-jogadores',
-  imports: [Card, PlayerPhoto, Crest, Notice, FiltersPanel, Pager, PlayersTable, RoundTeamCard, SectionTabs, ToggleGroup],
+  imports: [Card, RouterLink, PlayerPhoto, Crest, Notice, FiltersPanel, Pager, PlayersTable, RoundTeamCard, SectionTabs, ToggleGroup],
   templateUrl: './jogadores.html',
   styleUrl: './jogadores.scss',
 })

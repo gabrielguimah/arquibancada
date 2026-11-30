@@ -82,6 +82,7 @@ $muted: var(--muted);
 }
 
 .spot {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -221,4 +222,16 @@ $muted: var(--muted);
   font-weight: 600;
   color: $muted;
   text-align: right;
+}
+
+// Link por cima do jogador inteiro (foto, nota e nome): leva à página dele.
+.spot-link {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }

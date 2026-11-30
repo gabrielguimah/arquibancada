@@ -20,6 +20,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/jogadores/jogadores').then((m) => m.Jogadores),
     title: 'Jogadores · Arquibancada',
   },
+  // Página de um jogador (os nomes nas tabelas e quadros levam a ela). Dentro de /jogadores: a aba fica marcada.
+  {
+    path: 'jogadores/:id',
+    loadComponent: () => import('./pages/jogador/jogador').then((m) => m.Jogador),
+    title: 'Jogador · Arquibancada',
+  },
   // Endereço antigo da aba de jogadores (links salvos e compartilhados).
   { path: 'estatisticas', redirectTo: 'jogadores' },
   {

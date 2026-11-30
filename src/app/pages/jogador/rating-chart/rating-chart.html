@@ -1,0 +1,83 @@
+<app-card icon="bar_chart" heading="Notas" [subtitle]="subtitle()" [loading]="loading()">
+  <!-- O gráfico (desenhado na largura do card). Teclado: setas trocam o jogo em foco. -->
+  <div
+    #plot
+    class="plot"
+    [style.height.px]="height"
+    tabindex="0"
+    role="group"
+    aria-label="Nota em cada jogo da temporada (setas para navegar)"
+    (keydown)="key($event)"
+    (blur)="focused.set(null)"
+  >
+    @if (loading()) {
+      <span class="sk sk-plot" aria-hidden="true"></span>
+    } @else if (!ordered().length) {
+      <p class="empty">Nenhum jogo no Brasileirão ainda.</p>
+    } @else if (width()) {
+      <svg [attr.width]="width()" [attr.height]="height" aria-hidden="true">
+        @for (t of ticks(); track t.v) {
+          <line class="grid" [class.base]="t.v === 0" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="t.y" [attr.y2]="t.y" />
+          <text class="axis" [attr.x]="pad.left - 8" [attr.y]="t.y" text-anchor="end" dominant-baseline="central">{{ t.v }}</text>
+        }
+        @for (b of bars(); track b.game.fixture; let i = $index) {
+          <rect
+            class="bar"
+            [class.none]="b.tenth === null"
+            [class.dim]="focused() !== null && focused() !== i"
+            [style.fill]="b.tenth === null ? null : 'var(--rating-' + b.tenth + ')'"
+            [attr.x]="b.x"
+            [attr.y]="b.y"
+            [attr.width]="b.width"
+            [attr.height]="b.height"
+            [attr.rx]="b.width >= 8 ? 3 : 1"
+          />
+        }
+        @for (l of roundLabels(); track l.i) {
+          <text class="axis" [attr.x]="l.x" [attr.y]="height - 6" text-anchor="middle">{{ l.round }}</text>
+        }
+        <!-- Alvo do ponteiro: o gráfico inteiro (o jogo mais perto fica em foco). -->
+        <rect
+          class="hit"
+          x="0"
+          y="0"
+          [attr.width]="width()"
+          [attr.height]="height"
+          (pointermove)="track($event)"
+          (pointerdown)="track($event)"
+          (pointerleave)="focused.set(null)"
+        />
+      </svg>
+
+      @if (focusBar(); as b) {
+        <div class="tip" [class.left]="tipLeft()" [style.left.px]="b.x + b.width / 2" [style.top.px]="b.y" role="status">
+          <span>Rodada {{ b.game.round }} · {{ date(b.game) }}</span>
+          <strong>{{ matchLabel(b.game) }}</strong>
+          <span>{{ detail(b.game) }}</span>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Os mesmos números em tabela, para leitores de tela (numa caixa de 1 px: a tabela não encolhe). -->
+  @if (ordered().length) {
+    <div class="sr-only">
+      <table>
+        <caption>Nota em cada jogo da temporada</caption>
+        <thead>
+          <tr><th scope="col">Rodada</th><th scope="col">Jogo</th><th scope="col">Nota</th><th scope="col">Minutos</th></tr>
+        </thead>
+        <tbody>
+          @for (g of ordered(); track g.fixture) {
+            <tr>
+              <td>{{ g.round }}</td>
+              <td>{{ matchLabel(g) }}</td>
+              <td>{{ g.rating === null ? 'Sem nota' : formatRating(g.rating) }}</td>
+              <td>{{ g.minutes }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</app-card>

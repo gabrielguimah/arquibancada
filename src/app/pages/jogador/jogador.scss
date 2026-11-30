@@ -1,0 +1,408 @@
+$muted: var(--muted);
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 16px 24px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--button-text);
+  text-decoration: none;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+/* Cabeçalho */
+
+.hero {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+// Foto com a borda branca dos outros quadros, um pouco maior.
+.photo {
+  flex: none;
+  box-sizing: border-box;
+  width: 72px;
+  height: 72px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--line-strong);
+  object-fit: cover;
+}
+
+.name {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 1.5rem;
+  }
+}
+
+// Bandeira do país ao lado do nome, com o nome do país na dica.
+.flag {
+  flex: none;
+  width: 21px;
+  height: 14px;
+  border-radius: 2px;
+  // Fio fino para bandeiras com branco não sumirem no fundo do card.
+  box-shadow: 0 0 0 1px var(--line);
+  object-fit: cover;
+}
+
+.full-name {
+  margin: 0;
+  font-size: 0.8rem;
+  color: $muted;
+}
+
+// Clube (link para a página do time) e, embaixo, posição, idade, país e altura.
+.meta {
+  display: flex;
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+}
+
+.details {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+
+.club {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+
+  img {
+    object-fit: contain;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(5, auto) 1fr;
+  gap: 12px 24px;
+  margin: 0;
+
+  div {
+    display: grid;
+    gap: 2px;
+  }
+
+  dt {
+    font-size: 0.72rem;
+    color: $muted;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.rating-fact {
+  justify-self: end;
+}
+
+@media (max-width: 760px) {
+  .facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .rating-fact {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .hero {
+    padding: 16px;
+  }
+
+  .photo {
+    width: 60px;
+    height: 60px;
+  }
+
+  .name h1 {
+    font-size: 1.25rem;
+  }
+}
+
+/* Partes da página */
+
+// Abas: só no celular e em tela média.
+.tabs {
+  display: none;
+}
+
+// Computador: nota jogo a jogo e a lista de jogos à esquerda; estatísticas à direita.
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.col-estatisticas {
+  gap: 12px;
+}
+
+// Filtro do acumulado: na largura da coluna (no celular, uma opção embaixo da outra só se não couber).
+.toolbar {
+  display: grid;
+}
+
+@media (max-width: 1000px) {
+  .tabs {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .grid {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .col {
+    gap: 12px;
+  }
+
+  .page[data-section='jogos'] .col-estatisticas,
+  .page[data-section='estatisticas'] .col-jogos {
+    display: none;
+  }
+}
+
+/* Jogos */
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li + li {
+    border-top: 1px solid var(--line);
+  }
+}
+
+// Linha do jogo (leva à partida): data e rodada, escudo e nome do adversário, o resultado e a nota.
+.line {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 44px 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 16px;
+  color: inherit;
+  text-decoration: none;
+
+  img {
+    object-fit: contain;
+  }
+}
+
+a.line {
+  &:hover {
+    background: var(--surface-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+.when,
+.match {
+  display: grid;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.85rem;
+  }
+
+  small {
+    font-size: 0.72rem;
+    color: $muted;
+  }
+}
+
+.when strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.match small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+
+// Gols e assistências no jogo (o ícone, e o número quando foi mais de um); cartão como um retângulo.
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--text);
+  font-weight: 700;
+
+  mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+}
+
+.card {
+  display: inline-block;
+  width: 8px;
+  height: 11px;
+  border-radius: 2px;
+
+  &.yellow {
+    background: #facc15;
+  }
+
+  &.red {
+    background: #dc2626;
+  }
+}
+
+.score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.message {
+  padding: 0 16px 14px;
+}
+
+.pager {
+  padding: 8px 0 12px;
+}
+
+/* Estatísticas */
+
+.groups {
+  margin-bottom: 8px;
+}
+
+/* Esqueleto */
+
+.sk-photo-lg {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+}
+
+.sk-title {
+  display: block;
+  width: 180px;
+  height: 24px;
+}
+
+.sk-meta {
+  display: block;
+  width: 240px;
+  height: 14px;
+  margin-top: 6px;
+}
+
+.sk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.sk-fact {
+  width: 52px;
+  height: 36px;
+}
+
+.when .sk,
+.match .sk {
+  display: block;
+}
+
+.sk-date {
+  width: 36px;
+  height: 12px;
+  margin-bottom: 4px;
+}
+
+.sk-round {
+  width: 30px;
+  height: 9px;
+}
+
+.sk-crest {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.sk-name {
+  width: 110px;
+  height: 12px;
+  margin-bottom: 5px;
+}
+
+.sk-small {
+  width: 80px;
+  height: 9px;
+}
+
+.sk-score {
+  width: 44px;
+  height: 18px;
+}
+
+.sk-badge {
+  width: 36px;
+  height: 20px;
+  border-radius: 4px;
+}

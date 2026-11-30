@@ -128,13 +128,13 @@ describe('Tabela de times', () => {
   it('sem time do coração: convite para escolher', () => {
     const { el } = render();
     expect(el.querySelector('.side-card .side-button')?.textContent?.trim()).toBe('Escolher time');
-    expect(el.querySelector('app-team-ranks .ranks')).toBeNull();
+    expect(el.querySelector('app-rank-list .ranks')).toBeNull();
   });
 
   it('time do coração: a posição dele em cada estatística (1º = melhor, também onde menor é melhor)', () => {
     const { el } = render(1);
     const rank = (label: string) =>
-      [...el.querySelectorAll('app-team-ranks li')].find((li) => li.querySelector('.label')?.textContent?.trim() === label);
+      [...el.querySelectorAll('app-rank-list li')].find((li) => li.querySelector('.label')?.textContent?.trim() === label);
     // Time 1: melhor nota, menos gols marcados (20) e 40 sofridos (o maior, junto com Time 8 e Time 15).
     expect(rank('Nota média')?.querySelector('.rank')?.textContent?.trim()).toBe('1º');
     expect(rank('Nota média')?.querySelector('.rank')?.classList).toContain('first');

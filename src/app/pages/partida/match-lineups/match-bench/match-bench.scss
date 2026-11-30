@@ -84,6 +84,7 @@ ul {
 }
 
 li {
+  position: relative;
   display: grid;
   grid-template-columns: 20px 28px minmax(0, 1fr) auto auto;
   align-items: center;
@@ -124,6 +125,12 @@ li {
   min-width: 30px;
   padding: 2px 4px;
   font-size: 0.7rem;
+
+  // "Indef." por cima do link da linha, para o tooltip dele aparecer.
+  &.r-none {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 .mini {
@@ -236,3 +243,15 @@ li {
   color: #dc2626;
 }
 
+
+// Link por cima do jogador (foto e nome), que leva à página dele.
+.player-link {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

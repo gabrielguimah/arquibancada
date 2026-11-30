@@ -38,14 +38,16 @@
               <td class="rank">{{ l.rank }}</td>
               @if (team() === null) {
                 <td class="team">
-                  <img crest [src]="l.player.team.logo" [alt]="l.player.team.name" [matTooltip]="l.player.team.name" width="22" height="22" loading="lazy" />
+                  <a class="crest-link" [routerLink]="['/times', l.player.team.id]" [matTooltip]="l.player.team.name">
+                    <img crest [src]="l.player.team.logo" [alt]="l.player.team.name" width="22" height="22" loading="lazy" />
+                  </a>
                 </td>
               }
               <td class="name">
-                <span class="who">
+                <a class="who team-link" [routerLink]="['/jogadores', l.player.id]">
                   <img class="photo" playerPhoto [src]="l.player.photo" alt="" width="28" height="28" loading="lazy" />
                   <span class="text">{{ l.player.name }}</span>
-                </span>
+                </a>
               </td>
               @for (cell of l.cells; track cell.column.id) {
                 <td class="stat" [class.sorted]="sort().column === cell.column.id">

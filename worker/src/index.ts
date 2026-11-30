@@ -58,6 +58,9 @@ const PLAYER_STATS_VERSION = 1;
 const PLAYER_TOTALS_VERSION = 1;
 // No navegador: o site pega a tabela nova logo depois de acabar um jogo.
 const PLAYER_STATS_BROWSER_TTL = 300;
+// Jogos de um jogador na temporada (página do jogador): nota, minutos, gols e assistências em cada jogo,
+// guardados na mesma montagem da tabela (uma chave só, em listas curtas) e servidos por jogador.
+const PLAYER_GAMES_PATH = 'players/games';
 
 // Estatísticas dos times (a API não tem um ranking pronto). A nota média da temporada sai das mesmas
 // páginas de `players` do ranking de jogadores; o resto (e a nota das últimas 5) sai dos detalhes de
@@ -469,6 +472,10 @@ function playerTotalsKey(season: string): string {
   return `${PLAYER_STATS_PATH}/games?league=${BRASILEIRAO}&season=${season}&v=${PLAYER_TOTALS_VERSION}`;
 }
 
+function playerGamesKey(season: string): string {
+  return `${PLAYER_GAMES_PATH}?league=${BRASILEIRAO}&season=${season}&v=${PLAYER_TOTALS_VERSION}`;
+}
+
 function leadersKey(season: string): string {
   return `${LEADERS_PATH}?league=${BRASILEIRAO}&season=${season}&v=${LEADERS_VERSION}`;
 }
@@ -586,6 +593,51 @@ function addPlayerTotals(totals: Map<number, PlayerTotals>, f: FixtureDetail) {
         t.team = { id: team.id, name: team.name, logo: team.logo };
       }
       totals.set(p.player.id, t);
+    }
+  }
+}
+
+/**
+ * Jogos guardados para a página do jogador, em listas (a chave tem os ~370 jogos de ~740 jogadores):
+ * `games` por id do jogo: [horário, rodada, mandante, visitante, gols do mandante, do visitante];
+ * `players` por id do jogador: [jogo, time, minutos, nota (0 sem nota), gols, assistências, amarelos,
+ * vermelhos, entrou do banco (1/0), posição].
+ */
+interface GameLogStore {
+  fixtures: number;
+  games: Record<number, [number, number, number, number, number, number]>;
+  teams: Record<number, TeamRef>;
+  players: Record<number, Array<[number, number, number, number, number, number, number, number, number, string]>>;
+}
+
+/** Guarda o jogo e a linha de cada jogador que entrou em campo nele. */
+function addGameLog(store: GameLogStore, f: FixtureDetail) {
+  store.games[f.fixture.id] = [
+    f.fixture.timestamp,
+    roundNumber(f.league.round),
+    f.teams.home.id,
+    f.teams.away.id,
+    f.goals.home ?? 0,
+    f.goals.away ?? 0,
+  ];
+  for (const team of [f.teams.home, f.teams.away]) store.teams[team.id] = { id: team.id, name: team.name, logo: team.logo };
+  for (const side of f.players ?? []) {
+    for (const p of side.players) {
+      const stat = p.statistics[0];
+      const minutes = stat?.games.minutes ?? 0;
+      if (!stat || minutes <= 0) continue;
+      (store.players[p.player.id] ??= []).push([
+        f.fixture.id,
+        side.team.id,
+        minutes,
+        Number(stat.games.rating) || 0,
+        stat.goals?.total ?? 0,
+        stat.goals?.assists ?? 0,
+        stat.cards?.yellow ?? 0,
+        stat.cards?.red ?? 0,
+        stat.games.substitute ? 1 : 0,
+        stat.games.position ?? '',
+      ]);
     }
   }
 }
@@ -859,6 +911,8 @@ export class ApiCache extends DurableObject<Env> {
   private renamed = new Map<string, { source: string; names: Map<number, string>; body: string }>();
   private namesSource: { fetchedAt: number; names: Map<number, string> } | null = null;
   private ratingsSource: { fetchedAt: number; ratings: Record<string, number> | null } | null = null;
+  /** Jogos dos jogadores já lidos da chave (ver playerGames), para não ler o JSON grande a cada pedido. */
+  private gameLogSource: { fetchedAt: number; store: GameLogStore } | null = null;
   // Fila que espaça as chamadas à API em MIN_GAP_MS.
   private queue: Promise<void> = Promise.resolve();
   private lastCallAt = 0;
@@ -1417,6 +1471,44 @@ export class ApiCache extends DurableObject<Env> {
   }
 
   /**
+   * Jogos de um jogador na temporada, do mais recente ao mais antigo (ver PLAYER_GAMES_PATH). Lista vazia
+   * para quem não jogou; 503 enquanto a primeira montagem não fica pronta.
+   */
+  async playerGames(playerId: number): Promise<CacheResult | CacheError> {
+    const entry = this.read(playerGamesKey(this.env.SEASON));
+    if (entry && this.gameLogSource?.fetchedAt !== entry.fetchedAt) {
+      this.gameLogSource = { fetchedAt: entry.fetchedAt, store: JSON.parse(entry.body) as GameLogStore };
+    }
+    const store = entry ? this.gameLogSource!.store : null;
+    await this.refreshGameTotals(store ? store.fixtures : null);
+    if (!store) return { httpStatus: 503, error: 'Jogos dos jogadores sendo montados, tente em alguns minutos' };
+    const team = (id: number) => store.teams[id] ?? { id, name: '', logo: '' };
+    const games = (store.players[playerId] ?? [])
+      .map(([fixture, teamId, minutes, rating, goals, assists, yellowCards, redCards, substitute, position]) => {
+        const [timestamp, round, home, away, homeGoals, awayGoals] = store.games[fixture];
+        return {
+          fixture,
+          timestamp,
+          round,
+          home: team(home),
+          away: team(away),
+          score: { home: homeGoals, away: awayGoals },
+          team: teamId,
+          minutes,
+          rating: rating || null,
+          goals,
+          assists,
+          yellowCards,
+          redCards,
+          substitute: substitute === 1,
+          position: position || null,
+        };
+      })
+      .sort((a, b) => b.timestamp - a.timestamp);
+    return { body: JSON.stringify({ games }), status: 'HIT', age: 0, ttl: PLAYER_STATS_BROWSER_TTL };
+  }
+
+  /**
    * Artilharia e assistências somadas jogo a jogo (ver LEADERS_PATH). Quando acaba mais um jogo (a lista
    * de encerrados fica 1 min em cache com jogo rolando), refaz em segundo plano: só o grupo de jogos que
    * mudou vai à API. O site busca de novo a cada minuto enquanto houver jogo a contar.
@@ -1601,6 +1693,7 @@ export class ApiCache extends DurableObject<Env> {
     const ratings: Record<string, number> = {};
     // Artilharia e assistências (ver LEADERS_PATH) e os jogos que entraram nelas.
     const leaders = new Map<number, PlayerTotals>();
+    const gameLog: GameLogStore = { fixtures: 0, games: {}, teams: {}, players: {} };
     const counted: number[] = [];
     for (const ids of groups.values()) {
       const result = await this.get(`fixtures?ids=${ids.sort((a, b) => a - b).join('-')}`);
@@ -1608,6 +1701,7 @@ export class ApiCache extends DurableObject<Env> {
       for (const f of (JSON.parse(result.body) as { response: FixtureDetail[] }).response) {
         if (!FINISHED_STATUSES.has(f.fixture.status.short)) continue;
         addPlayerTotals(leaders, f);
+        addGameLog(gameLog, f);
         counted.push(f.fixture.id);
         for (const team of [f.teams.home, f.teams.away]) {
           const t = byTeam.get(team.id) ?? { team: { id: team.id, name: team.name, logo: team.logo }, matches: [] };
@@ -1660,6 +1754,8 @@ export class ApiCache extends DurableObject<Env> {
       JSON.stringify({ updatedAt, fixtures: counted.length, minAppearances, players: rows }),
       TEAM_STATS_TTL,
     );
+    gameLog.fixtures = counted.length;
+    this.store(playerGamesKey(this.env.SEASON), JSON.stringify(gameLog), TEAM_STATS_TTL);
     // Ranking de notas (mesmo formato do montado pela temporada): `response`, os regulares; `all`, todos.
     const rated = rows
       .filter((r) => r.rating !== null)
@@ -1778,6 +1874,13 @@ function cacheKey(url: URL): string {
   return keyFor(path, url.searchParams.entries());
 }
 
+/** Jogador da página do jogador (`?id=123`). */
+function playerParam(url: URL): number {
+  const id = Number(url.searchParams.get('id'));
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Use id=<jogador>');
+  return id;
+}
+
 /** Data do "Onde assistir" (`?date=AAAA-MM-DD`). */
 function dateParam(url: URL): string {
   const date = url.searchParams.get('date');
@@ -1846,6 +1949,8 @@ export default {
               ? await stub.teamRatings()
               : url.pathname === `/${LEADERS_PATH}`
                 ? await stub.leaders()
+              : url.pathname === `/${PLAYER_GAMES_PATH}`
+                ? await stub.playerGames(playerParam(url))
               : url.pathname === `/${TEAM_FORM_PATH}`
                 ? await stub.teamForm(teamFormParams(url))
               : url.pathname === `/${ROUND_TEAM_PATH}`

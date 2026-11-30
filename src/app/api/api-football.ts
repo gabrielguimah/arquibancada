@@ -278,6 +278,42 @@ export interface RoundTeam {
   players: RoundPlayer[];
 }
 
+/** Um jogo de um jogador na temporada (`players/games`, montado no Worker). */
+export interface PlayerGame {
+  fixture: number;
+  timestamp: number;
+  round: number;
+  home: Team;
+  away: Team;
+  score: { home: number; away: number };
+  /** Time do jogador no jogo. */
+  team: number;
+  minutes: number;
+  rating: number | null;
+  goals: number;
+  assists: number;
+  yellowCards: number;
+  redCards: number;
+  /** Entrou do banco. */
+  substitute: boolean;
+  /** G, D, M ou F no jogo. */
+  position: string | null;
+}
+
+/** Cadastro do jogador (`players?id=`): nome completo, idade, nacionalidade, altura. */
+export interface PlayerProfile {
+  id: number;
+  name: string;
+  firstname: string | null;
+  lastname: string | null;
+  age: number | null;
+  birth: { date: string | null; place: string | null; country: string | null } | null;
+  nationality: string | null;
+  height: string | null;
+  weight: string | null;
+  photo: string;
+}
+
 /** Jogador na tabela de jogadores (`players/stats`): soma dos clubes dele no Brasileirão. */
 export interface PlayerRow {
   id: number;
@@ -416,6 +452,21 @@ export class ApiFootball {
     return this.http
       .get<PlayerStats>(`${API_URL}/players/stats`, { params: { v: 2 } })
       .pipe(map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, name: playerName(p.name), team: rename(p.team) })) })));
+  }
+
+  /** Jogos do jogador na temporada, do mais recente ao mais antigo (página do jogador). */
+  playerGames(id: number): Observable<PlayerGame[]> {
+    return this.http
+      .get<{ games: PlayerGame[] }>(`${API_URL}/players/games`, { params: { id } })
+      .pipe(map((r) => r.games.map((g) => ({ ...g, home: rename(g.home), away: rename(g.away) }))));
+  }
+
+  /** Cadastro do jogador (nome completo, idade, nacionalidade, altura); `null` se a API não tiver. */
+  playerProfile(id: number): Observable<PlayerProfile | null> {
+    return this.get<Array<{ player: PlayerProfile }>>('players', { id }).pipe(
+      map((r) => r[0]?.player ?? null),
+      catchError(() => of(null)),
+    );
   }
 
   /**

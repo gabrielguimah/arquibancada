@@ -9,6 +9,8 @@ export type HighlightKind = 'goal' | 'red' | 'missed';
 
 export interface Highlight {
   kind: HighlightKind;
+  /** Para o link à página do jogador; `null` se a API não tem o jogador cadastrado. */
+  id: number | null;
   name: string;
   /** Minutos, já com o tipo do gol: "81'", "45+2' (P)", "30' (GC)". */
   minutes: string[];
@@ -44,7 +46,7 @@ export function highlights(f: Fixture): { home: Highlight[]; away: Highlight[] }
     const minute = `${e.time.elapsed ?? ''}${e.time.extra ? `+${e.time.extra}` : ''}'${tag}`;
     const existing = list.find((h) => h.name === name && h.kind === kind);
     if (existing) existing.minutes.push(minute);
-    else list.push({ kind, name, minutes: [minute] });
+    else list.push({ kind, id: e.player.id ?? null, name, minutes: [minute] });
   }
   // Gols em cima; o resto embaixo. A ordenação é estável: a ordem dos minutos se mantém em cada grupo.
   const goalsFirst = (a: Highlight, b: Highlight) => Number(a.kind !== 'goal') - Number(b.kind !== 'goal');

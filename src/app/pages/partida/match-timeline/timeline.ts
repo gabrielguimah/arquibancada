@@ -12,8 +12,12 @@ export interface TimelineEvent {
   kind: TimelineKind;
   /** Em destaque: autor do gol, jogador do cartão, quem entrou… */
   main: string;
+  /** Jogador de `main`, para o link à página dele (`null` se não for jogador ou não tiver cadastro). */
+  mainId: number | null;
   /** Em cinza: assistência, motivo do cartão, quem saiu, decisão do VAR… */
   secondary: string | null;
+  /** Jogador de `secondary` (assistência, quem saiu); `null` se for texto. */
+  secondaryId: number | null;
   /** Só nos gols: o placar depois dele ("1 - 1"). */
   score?: string;
   /** Só nos gols: `secondary` é quem deu a assistência (mostra o ícone da chuteira). */
@@ -111,15 +115,17 @@ export function timeline(f: Fixture): TimelineItem[] {
         side: scoredFor,
         kind: 'goal',
         main: name(e.player),
+        mainId: e.player.id,
         secondary: note ?? (e.assist.name ? name(e.assist) : null),
+        secondaryId: note ? null : e.assist.id,
         score: `${home} - ${away}`,
         assist: !note && !!e.assist.name,
       });
     } else if (e.type === 'Goal' && e.detail === 'Missed Penalty') {
-      items.push({ ...base, kind: 'missed-penalty', main: name(e.player), secondary: 'Pênalti perdido' });
+      items.push({ ...base, kind: 'missed-penalty', main: name(e.player), mainId: e.player.id, secondary: 'Pênalti perdido', secondaryId: null });
     } else if (e.type === 'Card') {
       const kind = e.detail === 'Red Card' ? 'red' : e.detail === 'Second Yellow card' ? 'second-yellow' : 'yellow';
-      items.push({ ...base, kind, main: name(e.player), secondary: cardReason(e) });
+      items.push({ ...base, kind, main: name(e.player), mainId: e.player.id, secondary: cardReason(e), secondaryId: null });
     } else if (e.type === 'subst') {
       // `player` costuma ser quem sai e `assist` quem entra; se vier invertido, quem estava em campo é quem sai.
       let leaving = e.player;
@@ -129,12 +135,12 @@ export function timeline(f: Fixture): TimelineItem[] {
       }
       if (leaving.id !== null) onPitch.delete(leaving.id);
       if (entering.id !== null) onPitch.add(entering.id);
-      items.push({ ...base, kind: 'sub', main: name(entering), secondary: name(leaving) || null });
+      items.push({ ...base, kind: 'sub', main: name(entering), mainId: entering.id, secondary: name(leaving) || null, secondaryId: leaving.id });
     } else if (e.type === 'Var') {
       // Como nos outros lances: jogador em destaque e a decisão em cinza. Sem jogador, só a decisão.
       const decision = VAR_DECISIONS[e.detail.toLowerCase()] ?? e.detail;
       const player = name(e.player);
-      items.push({ ...base, kind: 'var', main: player || decision, secondary: player ? decision : null });
+      items.push({ ...base, kind: 'var', main: player || decision, mainId: player ? e.player.id : null, secondary: player ? decision : null, secondaryId: null });
     }
   }
 

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ApiFootball, PlayerRow, PlayerStats } from '../../../api/api-football';
 import { columnValue, formatValue, PLAYER_TABS } from '../../utils/player-columns';
@@ -54,7 +55,7 @@ const data: PlayerStats = { updatedAt: '', minAppearances: 10, players };
 function render() {
   TestBed.configureTestingModule({
     imports: [PlayersTable],
-    providers: [{ provide: ApiFootball, useValue: { playerStats: () => of(data) } }],
+    providers: [provideRouter([]), { provide: ApiFootball, useValue: { playerStats: () => of(data) } }],
   });
   const fixture = TestBed.createComponent(PlayersTable);
   fixture.detectChanges();
@@ -85,6 +86,10 @@ describe('Tabela de jogadores', () => {
     // O reserva com 9.50 fica de fora; o primeiro é o regular de nota mais alta.
     expect(names()[0]).toBe('Jogador 30');
     expect(ranks()[0]).toBe('1');
+    // Escudo leva ao time; foto e nome, ao jogador.
+    expect(el.querySelector('tbody td.team a')?.getAttribute('href')).toBe('/times/1');
+    expect(el.querySelector('tbody td.name a.who')?.getAttribute('href')).toBe('/jogadores/30');
+    expect(el.querySelector('tbody td.name a.who img.photo')).not.toBeNull();
     // 30 regulares + o goleiro = 31 linhas, 4 páginas.
     expect([...el.querySelectorAll('app-pager .number')].map((b) => b.textContent?.trim())).toEqual(['1', '2', '3', '4']);
   });

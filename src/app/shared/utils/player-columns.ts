@@ -115,6 +115,9 @@ const col = {
   rating: { id: 'rating', label: 'Nota', title: 'Nota média na temporada', kind: 'rating', value: (p) => p.rating },
 } satisfies Record<string, PlayerColumn>;
 
+/** As colunas por id (página do jogador: as mesmas estatísticas, em lista). */
+export const PLAYER_COLUMNS = col;
+
 export const PLAYER_TABS: PlayerTab[] = [
   {
     id: 'geral',

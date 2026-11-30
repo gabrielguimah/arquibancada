@@ -14,6 +14,7 @@ import { NO_RATING_CLASS, NO_RATING_LABEL, NO_RATING_TITLE, formatRating, rating
 import { lineups, pitchPositions, playerTip } from '../utils/lineups';
 import { TeamSections } from '../utils/team-sections';
 import { MatTooltip } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { Notice } from '../../../shared/components/notice/notice';
 
 const NOT_STARTED = new Set(['TBD', 'NS', 'PST', 'CANC']);
@@ -25,7 +26,7 @@ const NOT_STARTED = new Set(['TBD', 'NS', 'PST', 'CANC']);
  */
 @Component({
   selector: 'app-match-lineups',
-  imports: [Notice, MatTooltip, Card, Crest, MatchAbsences, MatchBench, MatchCoach, MatIcon, NgTemplateOutlet, PlayerPhoto],
+  imports: [Notice, MatTooltip, Card, Crest, MatchAbsences, MatchBench, MatchCoach, MatIcon, NgTemplateOutlet, PlayerPhoto, RouterLink],
   templateUrl: './match-lineups.html',
   styleUrl: './match-lineups.scss',
 })

@@ -71,12 +71,12 @@
         <app-card icon="leaderboard" heading="Estatísticas" subtitle="Posição entre os 20 times, na temporada" [loading]="!ranks()">
           @if (ranks(); as list) {
             @if (list.length) {
-              <app-team-ranks [ranks]="list" />
+              <app-rank-list [ranks]="list" />
             } @else {
               <app-notice>As estatísticas deste time ainda estão sendo calculadas.</app-notice>
             }
           } @else {
-            <app-team-ranks />
+            <app-rank-list />
           }
         </app-card>
       </div>
@@ -136,10 +136,12 @@
               <ul class="leaders">
                 @for (l of list; track l.label) {
                   <li>
-                    <img class="photo" playerPhoto [src]="l.player.photo" alt="" width="36" height="36" loading="lazy" />
+                    <a class="photo-link" [routerLink]="['/jogadores', l.player.id]" tabindex="-1" aria-hidden="true">
+                      <img class="photo" playerPhoto [src]="l.player.photo" alt="" width="36" height="36" loading="lazy" />
+                    </a>
                     <span class="who">
                       <small>{{ l.label }}</small>
-                      <strong>{{ l.player.name }}</strong>
+                      <strong><a class="team-link" [routerLink]="['/jogadores', l.player.id]">{{ l.player.name }}</a></strong>
                       <small>{{ l.detail }}</small>
                     </span>
                     @if (l.rating !== null) {

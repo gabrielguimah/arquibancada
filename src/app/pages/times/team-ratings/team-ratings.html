@@ -60,7 +60,9 @@
                     <td class="rank">{{ l.rank }}</td>
                     <td class="team">
                       <span class="who">
-                        <img crest [src]="l.row.team.logo" alt="" width="22" height="22" loading="lazy" />
+                        <a class="crest-link" [routerLink]="['/times', l.row.team.id]" tabindex="-1" aria-hidden="true">
+                          <img crest [src]="l.row.team.logo" alt="" width="22" height="22" loading="lazy" />
+                        </a>
                         <a class="text team-link" [routerLink]="['/times', l.row.team.id]">{{ l.row.team.name }}</a><app-favorite-heart [team]="l.row.team.id" />
                       </span>
                     </td>
@@ -153,18 +155,20 @@
         </div>
       } @else if (favoriteCard(); as f) {
         <div class="fav-team">
-          <img crest [src]="f.team.logo" alt="" width="32" height="32" />
+          <a class="crest-link" [routerLink]="['/times', f.team.id]" tabindex="-1" aria-hidden="true">
+            <img crest [src]="f.team.logo" alt="" width="32" height="32" />
+          </a>
           <strong><a class="team-link" [routerLink]="['/times', f.team.id]">{{ f.team.name }}</a></strong>
         </div>
         @if (f.ranks.length) {
-          <app-team-ranks [ranks]="f.ranks" [pickable]="true" (pick)="showMetric($event)" />
+          <app-rank-list [ranks]="f.ranks" [pickable]="true" (pick)="pickRank($event)" />
         } @else {
           <p class="side-text">{{ f.team.name }} não está entre os times do campeonato.</p>
         }
       } @else {
         <!-- Esqueleto enquanto as estatísticas carregam: mesmo cabeçalho e mesmas linhas do card pronto. -->
         <div class="fav-team" aria-hidden="true"><span class="sk sk-crest-lg"></span><span class="sk sk-name"></span></div>
-        <app-team-ranks />
+        <app-rank-list />
       }
     </app-card>
   </aside>

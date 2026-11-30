@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { Card } from '../../../shared/components/card/card';
 import { forkJoin } from 'rxjs';
 import { ApiFootball, RoundPlayer, RoundTeam } from '../../../api/api-football';
@@ -25,7 +26,7 @@ const REFRESH_MS = 60_000;
 /** Time da rodada em 4-3-3 (melhores notas por posição), com seletor de rodada. */
 @Component({
   selector: 'app-round-team',
-  imports: [Notice, Card, Crest, MatIcon, MatTooltip, PlayerPhoto, RoundNav],
+  imports: [Notice, Card, Crest, MatIcon, MatTooltip, PlayerPhoto, RoundNav, RouterLink],
   templateUrl: './round-team.html',
   styleUrl: './round-team.scss',
 })

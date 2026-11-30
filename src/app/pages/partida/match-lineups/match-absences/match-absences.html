@@ -34,6 +34,11 @@
             }
           }
         </span>
+        @if (a.id) {
+          <!-- Link por cima da linha inteira (foto e nome; por último, para ficar acima de tudo): leva à
+               página do jogador. -->
+          <a class="player-link" [routerLink]="['/jogadores', a.id]" [attr.aria-label]="a.name"></a>
+        }
       </li>
     }
   </ul>

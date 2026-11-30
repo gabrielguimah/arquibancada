@@ -1,0 +1,100 @@
+:host {
+  display: block;
+}
+
+// Área do gráfico: o ponteiro arrasta de lado para trocar o jogo; a página continua rolando.
+.plot {
+  position: relative;
+  touch-action: pan-y;
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 6px;
+  }
+
+  svg {
+    display: block;
+    overflow: visible;
+  }
+}
+
+// Grade e eixos: fio fino e cinza; a linha do zero um pouco mais forte (base das barras).
+.grid {
+  stroke: var(--line);
+  stroke-width: 1;
+
+  &.base {
+    stroke: var(--line-strong);
+  }
+}
+
+.axis {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+// Barra na cor do selo de nota; as outras recuam quando um jogo está em foco.
+.bar {
+  transition: opacity 0.12s;
+
+  &.none {
+    fill: var(--line-strong);
+  }
+
+  &.dim {
+    opacity: 0.35;
+  }
+}
+
+.hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.empty {
+  margin: 0;
+  padding-top: 70px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+// Caixinha do jogo em foco, em cima da barra e para o lado de dentro do gráfico.
+.tip {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-12px, calc(-100% - 8px));
+
+  &.left {
+    transform: translate(calc(-100% + 12px), calc(-100% - 8px));
+  }
+
+  strong {
+    font-size: 0.85rem;
+  }
+
+  span {
+    color: var(--muted);
+  }
+}
+
+/* Esqueleto */
+
+.sk-plot {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+}

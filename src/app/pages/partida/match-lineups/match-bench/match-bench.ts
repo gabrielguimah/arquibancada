@@ -11,6 +11,7 @@ import { MatchAbsences } from '../match-absences/match-absences';
 import { MatchCoach } from '../match-coach/match-coach';
 import { TeamSections } from '../../utils/team-sections';
 import { MatTooltip } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 
 /**
  * Reservas e técnico de cada time, abaixo do campo: quem entrou primeiro (com o minuto), gols,
@@ -18,7 +19,7 @@ import { MatTooltip } from '@angular/material/tooltip';
  */
 @Component({
   selector: 'app-match-bench',
-  imports: [MatTooltip, Collapsible, Crest, MatchAbsences, MatchCoach, MatIcon, PlayerPhoto],
+  imports: [MatTooltip, Collapsible, Crest, MatchAbsences, MatchCoach, MatIcon, PlayerPhoto, RouterLink],
   templateUrl: './match-bench.html',
   styleUrl: './match-bench.scss',
 })

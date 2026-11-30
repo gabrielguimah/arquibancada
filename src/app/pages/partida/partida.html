@@ -20,7 +20,9 @@
       <div class="scoreboard">
         <div class="team home">
           <span class="name"><a class="team-link" [routerLink]="['/times', f.teams.home.id]">{{ f.teams.home.name }}</a><app-favorite-heart [team]="f.teams.home.id" /></span>
-          <img crest [src]="f.teams.home.logo" alt="" width="48" height="48" />
+          <a class="crest-link" [routerLink]="['/times', f.teams.home.id]" tabindex="-1" aria-hidden="true">
+            <img crest [src]="f.teams.home.logo" alt="" width="48" height="48" />
+          </a>
         </div>
 
         <div class="center">
@@ -42,7 +44,9 @@
         </div>
 
         <div class="team away">
-          <img crest [src]="f.teams.away.logo" alt="" width="48" height="48" />
+          <a class="crest-link" [routerLink]="['/times', f.teams.away.id]" tabindex="-1" aria-hidden="true">
+            <img crest [src]="f.teams.away.logo" alt="" width="48" height="48" />
+          </a>
           <span class="name"><a class="team-link" [routerLink]="['/times', f.teams.away.id]">{{ f.teams.away.name }}</a><app-favorite-heart [team]="f.teams.away.id" /></span>
         </div>
       </div>
@@ -51,7 +55,8 @@
         <div class="scorers" [attr.aria-label]="row.label">
           <ul class="home">
             @for (h of row.home; track h.name) {
-              <li>{{ h.name }} {{ h.minutes.join(', ') }}</li>
+              <!-- O nome leva à página do jogador (sem cadastro na API, fica só o texto). -->
+              <li><a class="team-link" [routerLink]="h.id ? ['/jogadores', h.id] : null">{{ h.name }}</a> {{ h.minutes.join(', ') }}</li>
             }
           </ul>
           <!-- Ícone do tipo de lance no meio, como a bola dos gols. -->
@@ -70,7 +75,8 @@
           </span>
           <ul class="away">
             @for (h of row.away; track h.name) {
-              <li>{{ h.name }} {{ h.minutes.join(', ') }}</li>
+              <!-- O nome leva à página do jogador (sem cadastro na API, fica só o texto). -->
+              <li><a class="team-link" [routerLink]="h.id ? ['/jogadores', h.id] : null">{{ h.name }}</a> {{ h.minutes.join(', ') }}</li>
             }
           </ul>
         </div>
@@ -154,3 +160,4 @@
   <!-- Celular: um seletor escolhe o que aparece (lance a lance, estatísticas ou escalações). -->
   <app-section-tabs label="Seções da partida" [options]="tabs" [(value)]="tab" />
 </ng-template>
+

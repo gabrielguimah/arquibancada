@@ -4,7 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ApiFootball, TeamRating, TeamRatings } from '../../../api/api-football';
 import { Card } from '../../../shared/components/card/card';
-import { TeamRanks } from '../team-ranks/team-ranks';
+import { RankList } from '../../../shared/components/rank-list/rank-list';
 import { Notice, NoticeMessage } from '../../../shared/components/notice/notice';
 import { Crest } from '../../../shared/directives/crest';
 import { SectionTabs, TabOption } from '../../../shared/components/section-tabs/section-tabs';
@@ -61,7 +61,7 @@ interface Line {
  */
 @Component({
   selector: 'app-team-ratings',
-  imports: [RouterLink, Card, TeamRanks, Crest, Notice, FavoriteHeart, FiltersPanel, MatIcon, MatTooltip, SectionTabs, ToggleGroup],
+  imports: [RouterLink, Card, RankList, Crest, Notice, FavoriteHeart, FiltersPanel, MatIcon, MatTooltip, SectionTabs, ToggleGroup],
   host: { class: 'times' },
   templateUrl: './team-ratings.html',
   styleUrl: './team-ratings.scss',
@@ -192,6 +192,11 @@ export class TeamRatingsTables {
    * Mostra a estatística na tabela: abre a aba em que ela é a principal (ou a primeira que a tem),
    * ordenada por ela, e rola até a tabela se ela estiver fora da tela. No celular, troca para a aba Tabela.
    */
+  /** Clique numa linha da lista de posições (time do coração): a estatística na tabela. */
+  protected pickRank(id: string) {
+    this.showMetric(id as TeamMetric['id']);
+  }
+
   protected showMetric(id: TeamMetric['id']) {
     const tab = TEAM_TABS.find((t) => t.sort === id) ?? TEAM_TABS.find((t) => t.columns.some((c) => c.id === id)) ?? TEAM_TABS[0];
     this.tab.set(tab);

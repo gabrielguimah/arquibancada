@@ -28,7 +28,9 @@
           <tr>
             <td class="pos">{{ r.rank }}</td>
             <td class="clube">
-              <img crest [src]="r.team.logo" alt="" width="22" height="22" loading="lazy" />
+              <a class="crest-link" [routerLink]="['/times', r.team.id]" tabindex="-1" aria-hidden="true">
+                <img crest [src]="r.team.logo" alt="" width="22" height="22" loading="lazy" />
+              </a>
               <a class="name team-link" [routerLink]="['/times', r.team.id]">{{ r.team.name }}</a><app-favorite-heart [team]="r.team.id" />
               @if (playing(r)) {
                 <span class="live-dot" matTooltip="Jogando agora" aria-label="Jogando agora"></span>

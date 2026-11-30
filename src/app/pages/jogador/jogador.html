@@ -1,0 +1,166 @@
+<div class="page" [attr.data-section]="section()">
+  <a class="back" routerLink="/jogadores"><mat-icon aria-hidden="true">chevron_left</mat-icon>Jogadores</a>
+
+  @if (statsMessage(); as m) {
+    <app-card class="hero">
+      <app-notice [kind]="m.kind">{{ m.text }}</app-notice>
+    </app-card>
+  } @else if (notFound()) {
+    <app-card class="hero">
+      <app-notice kind="error">Jogador sem jogos no Brasileirão.</app-notice>
+    </app-card>
+  } @else {
+    <!-- Cabeçalho: foto, nome, clube e os números da temporada (sempre à mostra, também no celular). -->
+    <app-card class="hero" [label]="name() ?? 'Carregando jogador'" [loading]="!row()">
+      @if (row(); as r) {
+        <div class="identity">
+          <img class="photo" playerPhoto [src]="photo()" alt="" width="72" height="72" />
+          <div class="name">
+            <h1>
+              {{ name() }}
+              @if (country()?.flag; as flag) {
+                <img class="flag" retry [src]="flag" [alt]="country()!.name" [matTooltip]="country()!.name" width="21" height="14" />
+              }
+            </h1>
+            @if (fullName(); as full) {
+              <p class="full-name">{{ full }}</p>
+            }
+            <p class="meta">
+              <a class="club team-link" [routerLink]="['/times', r.team.id]">
+                <img crest [src]="r.team.logo" alt="" width="18" height="18" />{{ r.team.name }}
+              </a>
+            </p>
+            @if (meta()) {
+              <p class="details">{{ meta() }}</p>
+            }
+          </div>
+        </div>
+
+        <dl class="facts">
+          <div><dt>Jogos</dt><dd>{{ r.appearances }}</dd></div>
+          <div><dt>Titular</dt><dd>{{ starts() ?? '–' }}</dd></div>
+          <div><dt>Minutos</dt><dd>{{ r.minutes.toLocaleString('pt-BR') }}</dd></div>
+          @if (keeper()) {
+            <div><dt>Defesas</dt><dd>{{ r.saves }}</dd></div>
+            <div><dt>Gols sofridos</dt><dd>{{ r.goalsConceded }}</dd></div>
+          } @else {
+            <div><dt>Gols</dt><dd>{{ r.goals }}</dd></div>
+            <div><dt>Assist.</dt><dd>{{ r.assists }}</dd></div>
+          }
+          <div class="rating-fact">
+            <dt>Nota</dt>
+            <dd>
+              @if (r.rating !== null) {
+                <span [class]="ratingClass(r.rating)">{{ formatRating(r.rating) }}</span>
+              } @else {
+                –
+              }
+            </dd>
+          </div>
+        </dl>
+      } @else {
+        <div class="identity" aria-hidden="true">
+          <span class="sk sk-photo-lg"></span>
+          <div class="name"><span class="sk sk-title"></span><span class="sk sk-meta"></span></div>
+        </div>
+        <div class="facts sk-facts" aria-hidden="true">
+          @for (i of [0, 1, 2, 3, 4, 5]; track i) {
+            <span class="sk sk-fact"></span>
+          }
+        </div>
+      }
+    </app-card>
+
+    <!-- Celular e tela média: uma parte por vez. No computador, duas colunas. -->
+    <app-section-tabs class="tabs" label="Partes da página do jogador" [options]="sections" [(value)]="section" />
+
+    <div class="grid">
+      <div class="col col-jogos">
+        <app-rating-chart [games]="games() === undefined ? null : (games() ?? [])" />
+
+        <app-card class="games" icon="sports_soccer" heading="Jogos" subtitle="Do mais recente ao mais antigo" [loading]="games() === undefined" [flush]="true">
+          @if (games() === null) {
+            <app-notice class="message" kind="error">Não foi possível carregar os jogos.</app-notice>
+          } @else if (visibleLines(); as list) {
+            @if (list.length) {
+              <ul class="lines">
+                @for (l of list; track l.game.fixture) {
+                  <li>
+                    <a class="line" [routerLink]="['/partida', l.game.fixture]">
+                      <span class="when">
+                        <strong>{{ l.date }}</strong>
+                        <small>Rod. {{ l.game.round }}</small>
+                      </span>
+                      <img crest [src]="l.opponent.logo" alt="" width="24" height="24" loading="lazy" />
+                      <span class="match">
+                        <strong>{{ l.opponent.name }}</strong>
+                        <small>
+                          {{ l.home ? 'Casa' : 'Fora' }} · {{ l.minutes }}
+                          @if (l.game.goals) {
+                            <span class="stat"><mat-icon aria-hidden="true">sports_soccer</mat-icon>{{ l.game.goals > 1 ? l.game.goals : '' }}<span class="sr-only">{{ l.game.goals }} {{ l.game.goals === 1 ? 'gol' : 'gols' }}</span></span>
+                          }
+                          @if (l.game.assists) {
+                            <span class="stat"><mat-icon svgIcon="chuteira" aria-hidden="true" />{{ l.game.assists > 1 ? l.game.assists : '' }}<span class="sr-only">{{ l.game.assists }} {{ l.game.assists === 1 ? 'assistência' : 'assistências' }}</span></span>
+                          }
+                          @if (l.game.redCards) {
+                            <span class="card red" aria-hidden="true"></span><span class="sr-only">cartão vermelho</span>
+                          } @else if (l.game.yellowCards) {
+                            <span class="card yellow" aria-hidden="true"></span><span class="sr-only">cartão amarelo</span>
+                          }
+                        </small>
+                      </span>
+                      <span class="score"><app-form-chip [result]="l.result" />{{ l.score }}</span>
+                      @if (l.game.rating !== null) {
+                        <span [class]="ratingClass(l.game.rating)">{{ formatRating(l.game.rating) }}</span>
+                      } @else {
+                        <span class="rating-badge r-none">–</span>
+                      }
+                    </a>
+                  </li>
+                }
+              </ul>
+              @if (pages() > 1) {
+                <app-pager class="pager" [page]="page()" [pages]="pages()" label="Páginas de jogos" (pageChange)="page.set($event)" />
+              }
+            } @else {
+              <app-notice class="message">Nenhum jogo no Brasileirão ainda.</app-notice>
+            }
+          } @else {
+            <ul class="lines" aria-hidden="true">
+              @for (i of skeleton; track i) {
+                <li>
+                  <span class="line">
+                    <span class="when"><span class="sk sk-date"></span><span class="sk sk-round"></span></span>
+                    <span class="sk sk-crest"></span>
+                    <span class="match"><span class="sk sk-name"></span><span class="sk sk-small"></span></span>
+                    <span class="sk sk-score"></span>
+                    <span class="sk sk-badge"></span>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </app-card>
+      </div>
+
+      <div class="col col-estatisticas">
+        <app-filters [summary]="modeLabel()">
+          <div class="toolbar">
+            <app-toggle-group kind="radiogroup" label="Acumulado" [options]="accumulations" [(value)]="mode" [stretch]="true" />
+          </div>
+        </app-filters>
+
+        <app-card class="stats" icon="leaderboard" heading="Estatísticas" [subtitle]="statsSubtitle()" [loading]="!groupRows()">
+          <div class="pills groups" role="tablist" aria-label="Grupo de estatísticas">
+            @for (g of statGroups(); track g.id) {
+              <button type="button" role="tab" [attr.aria-selected]="g.id === group()" [class.on]="g.id === group()" (click)="group.set(g.id)">
+                {{ g.label }}
+              </button>
+            }
+          </div>
+          <app-rank-list [ranks]="groupRows()" [rows]="5" />
+        </app-card>
+      </div>
+    </div>
+  }
+</div>

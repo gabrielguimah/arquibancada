@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ApiFootball, RoundPlayer, RoundTeam } from '../../../api/api-football';
 import { RoundTeamCard } from './round-team';
@@ -22,7 +23,7 @@ function render(players: RoundPlayer[]) {
   const team: RoundTeam = { round: 'Regular Season - 36', formation: '4-3-3', games: 10, totalGames: 10, players };
   TestBed.configureTestingModule({
     imports: [RoundTeamCard],
-    providers: [
+    providers: [provideRouter([]), 
       {
         provide: ApiFootball,
         useValue: { rounds: () => of(['Regular Season - 36']), currentRound: () => of('Regular Season - 36'), teamOfRound: () => of(team) },
@@ -71,7 +72,7 @@ describe('Time da rodada ao vivo', () => {
     const teamOfRound = vi.fn().mockReturnValueOnce(of(partial)).mockReturnValueOnce(of(complete));
     TestBed.configureTestingModule({
       imports: [RoundTeamCard],
-      providers: [{ provide: ApiFootball, useValue: { rounds: () => of([round]), currentRound: () => of(round), teamOfRound } }],
+      providers: [provideRouter([]), { provide: ApiFootball, useValue: { rounds: () => of([round]), currentRound: () => of(round), teamOfRound } }],
     });
     const fixture = TestBed.createComponent(RoundTeamCard);
     fixture.detectChanges();
@@ -98,7 +99,7 @@ describe('Rodada que o time da rodada abre', () => {
       of(Array.from({ length: 10 }, (_, i) => ({ fixture: { timestamp: day + i * 3600, status: { short: i === 0 && started.includes(round) ? 'FT' : i === 0 && live.includes(round) ? '1H' : 'NS' } } })));
     TestBed.configureTestingModule({
       imports: [RoundTeamCard],
-      providers: [
+      providers: [provideRouter([]), 
         {
           provide: ApiFootball,
           useValue: {

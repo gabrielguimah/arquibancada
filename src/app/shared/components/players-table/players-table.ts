@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatTooltip } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { ApiFootball, PlayerRow, PlayerStats } from '../../../api/api-football';
 import { Card } from '../card/card';
 import { Notice, NoticeMessage } from '../notice/notice';
@@ -40,7 +41,7 @@ interface Line {
 @Component({
   selector: 'app-players-table',
   host: { '[class.one-team]': 'team() !== null' },
-  imports: [Card, Crest, Notice, Pager, MatTooltip, PlayerPhoto],
+  imports: [Card, Crest, Notice, Pager, MatTooltip, PlayerPhoto, RouterLink],
   templateUrl: './players-table.html',
   styleUrl: './players-table.scss',
 })

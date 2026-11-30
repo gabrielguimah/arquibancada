@@ -1,4 +1,5 @@
 import { TeamRating, TeamStats } from '../../../api/api-football';
+import { RankRow } from '../../../shared/components/rank-list/rank-list';
 import { formatNumber, formatPercent } from '../../../shared/utils/number-format';
 import { formatRating } from '../../../shared/utils/rating';
 
@@ -83,15 +84,10 @@ export const TEAM_TABS: TeamTab[] = [
   },
 ];
 
-/** Posição de um time numa estatística, entre os times do campeonato. */
-export interface TeamRank {
+/** Posição de um time numa estatística, entre os times do campeonato (linha da lista de posições). */
+export interface TeamRank extends RankRow {
   metric: TeamMetric;
-  /** Nome na linha: onde menor é melhor, "Menos …" (o 1º é quem tem menos). */
-  label: string;
-  text: string;
   rank: number;
-  /** 1º lugar (azul do melhor da partida), entre os 3 melhores ou os 3 piores; senão, sem destaque. */
-  tone: 'first' | 'top' | 'bottom' | null;
 }
 
 /** Estatísticas da lista de posições (card do time do coração e página do time). */
@@ -123,6 +119,6 @@ export function teamRanks(rows: TeamRating[], teamId: number, ids = RANKED_METRI
     const rank = better + 1;
     const tone = rank === 1 ? 'first' : rank <= 3 ? 'top' : rank > rows.length - 3 ? 'bottom' : null;
     const label = m.ascending ? `Menos ${m.title[0].toLowerCase()}${m.title.slice(1)}` : m.title;
-    return [{ metric: m, label, text: m.format(value), rank, tone }];
+    return [{ id: m.id, title: m.title, metric: m, label, text: m.format(value), rank, tone }];
   });
 }

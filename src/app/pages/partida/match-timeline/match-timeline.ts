@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { Card } from '../../../shared/components/card/card';
 import { Fixture } from '../../../api/api-football';
 import { isLive } from '../../../shared/components/fixture-card/fixture-card';
@@ -11,7 +12,7 @@ import { Notice } from '../../../shared/components/notice/notice';
 /** Lance a lance: mandante à esquerda, visitante à direita, do primeiro lance (em cima) ao último. */
 @Component({
   selector: 'app-match-timeline',
-  imports: [Notice, MatTooltip, Card, MatIcon],
+  imports: [Notice, MatTooltip, Card, MatIcon, RouterLink],
   templateUrl: './match-timeline.html',
   styleUrl: './match-timeline.scss',
 })

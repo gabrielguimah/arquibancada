@@ -314,7 +314,16 @@ $muted: var(--muted);
   }
 }
 
+// A foto também leva ao jogador (no teclado, pelo link do nome).
+.photo-link {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
 .photo {
+  display: block;
   box-sizing: border-box;
   width: 36px;
   height: 36px;

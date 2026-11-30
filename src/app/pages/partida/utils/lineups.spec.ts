@@ -7,6 +7,7 @@ import { Fixture, FixtureEvent, LineupPlayer } from '../../../api/api-football';
 import { LineupSpot, lineups, pitchPositions } from './lineups';
 import { MatchLineups } from '../match-lineups/match-lineups';
 import { PLAYER_PLACEHOLDER } from '../../../shared/directives/player-photo';
+import { provideRouter } from '@angular/router';
 
 const home = { id: 120, name: 'Botafogo', logo: '' };
 const away = { id: 126, name: 'São Paulo', logo: '' };
@@ -89,7 +90,7 @@ describe('Escalações', () => {
   });
 
   it('reserva que entrou sem nota mostra "Indef."; quem não jogou fica sem selo', () => {
-    TestBed.configureTestingModule({ imports: [MatchLineups] });
+    TestBed.configureTestingModule({ imports: [MatchLineups], providers: [provideRouter([])] });
     TestBed.inject(MatIconRegistry).addSvgIconLiteral('chuteira', TestBed.inject(DomSanitizer).bypassSecurityTrustHtml('<svg></svg>'));
     const f = match();
     // O reserva 7 entrou, mas a API ainda não deu nota.
@@ -112,10 +113,12 @@ describe('Escalações', () => {
     const tip = fixture.debugElement.queryAll(By.directive(MatTooltip)).find((d) => d.nativeElement === badge('D. Santos'));
     expect(tip?.injector.get(MatTooltip).message).toBe('Indefinido');
     expect(badge('N. Entrou')).toBeNull();
+    // Cada reserva leva à página do jogador.
+    expect(bench[0].querySelector('a.player-link')?.getAttribute('href')).toBe('/jogadores/7');
   });
 
   it('com gol e assistência, a assistência vai para o meio à direita', () => {
-    TestBed.configureTestingModule({ imports: [MatchLineups] });
+    TestBed.configureTestingModule({ imports: [MatchLineups], providers: [provideRouter([])] });
     TestBed.inject(MatIconRegistry).addSvgIconLiteral('chuteira', TestBed.inject(DomSanitizer).bypassSecurityTrustHtml('<svg></svg>'));
     const f = match();
     // Marçal (2) também marca.
@@ -249,7 +252,7 @@ describe('Escalações', () => {
   });
 
   it('no campo, cada time vem do goleiro ao ataque e da esquerda para a direita (o CSS espelha conforme a orientação)', () => {
-    TestBed.configureTestingModule({ imports: [MatchLineups] });
+    TestBed.configureTestingModule({ imports: [MatchLineups], providers: [provideRouter([])] });
     // Ícone da assistência (registrado no app.config na página de verdade).
     TestBed.inject(MatIconRegistry).addSvgIconLiteral('chuteira', TestBed.inject(DomSanitizer).bypassSecurityTrustHtml('<svg></svg>'));
     const fixture = TestBed.createComponent(MatchLineups);
@@ -279,7 +282,7 @@ describe('Escalações', () => {
   });
 
   it('escalação antes do jogo: ninguém no campo tem selo de nota (nem "Indef."); depois do jogo, sem nota é "Indef."', () => {
-    TestBed.configureTestingModule({ imports: [MatchLineups] });
+    TestBed.configureTestingModule({ imports: [MatchLineups], providers: [provideRouter([])] });
     TestBed.inject(MatIconRegistry).addSvgIconLiteral('chuteira', TestBed.inject(DomSanitizer).bypassSecurityTrustHtml('<svg></svg>'));
     const f = match();
     f.fixture.status.short = 'NS';

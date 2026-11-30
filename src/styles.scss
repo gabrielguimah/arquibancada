@@ -360,6 +360,15 @@ html {
   }
 }
 
+// Escudo ao lado do nome do time: também leva à página do time. Fica fora do teclado e dos leitores de tela
+// (`tabindex="-1"` e `aria-hidden`), que já chegam lá pelo link do nome.
+.crest-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
 // Texto só para leitores de tela (títulos que a interface já mostra de outro jeito).
 .sr-only {
   position: absolute;

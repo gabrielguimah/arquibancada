@@ -24,9 +24,9 @@ import { ACCUMULATIONS, Accumulation } from '../../shared/utils/player-columns';
 import { formatRating, ratingClass } from '../../shared/utils/rating';
 import { positionZones } from '../../shared/utils/zones';
 import { liveStandings } from '../campeonato/utils/live-standings';
-import { TeamRanks } from '../times/team-ranks/team-ranks';
 import { teamRanks } from '../times/utils/team-metrics';
 import { PositionChart } from './position-chart/position-chart';
+import { RankList } from '../../shared/components/rank-list/rank-list';
 import { positionHistory } from './position-chart/position-history';
 
 // Jogos em cada lista (próximos e últimos) e resultados no "Últimas 5".
@@ -66,9 +66,9 @@ interface SquadLeader {
     PlayerPhoto,
     PlayersTable,
     PositionChart,
+    RankList,
     RouterLink,
     SectionTabs,
-    TeamRanks,
     ToggleGroup,
   ],
   templateUrl: './time.html',

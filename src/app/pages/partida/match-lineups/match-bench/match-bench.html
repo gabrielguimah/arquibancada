@@ -77,6 +77,11 @@
                 <!-- "Indef." só para quem entrou; reserva que não jogou fica sem selo. -->
                 <span [class]="noRating.class + ' rating'" [matTooltip]="noRating.title">{{ noRating.label }}</span>
               }
+              @if (p.id) {
+                <!-- Link por cima da linha inteira (por último, para ficar acima de tudo, até da foto
+                     esmaecida de quem não jogou): leva à página do jogador. -->
+                <a class="player-link" [routerLink]="['/jogadores', p.id]" [attr.aria-label]="tip(p)"></a>
+              }
             </li>
           }
         </ul>
