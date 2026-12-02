@@ -5,6 +5,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 import { ApiFootball, Fixture, PlayerRow, PlayerStat, Standing, Team } from '../../api/api-football';
+import { BackLink } from '../../shared/components/back-link/back-link';
 import { Card } from '../../shared/components/card/card';
 import { FavoriteHeart } from '../../shared/components/favorite-heart/favorite-heart';
 import { FiltersPanel } from '../../shared/components/filters-panel/filters-panel';
@@ -23,7 +24,9 @@ import { FINISHED, TZ } from '../../shared/utils/fixture-status';
 import { ACCUMULATIONS, Accumulation } from '../../shared/utils/player-columns';
 import { formatRating, ratingClass } from '../../shared/utils/rating';
 import { positionZones } from '../../shared/utils/zones';
+import { SIMULATIONS, formatChance, seasonSimulation, simulateChances } from '../campeonato/utils/chances';
 import { liveStandings } from '../campeonato/utils/live-standings';
+import { formatNumber } from '../../shared/utils/number-format';
 import { teamRanks } from '../times/utils/team-metrics';
 import { PositionChart } from './position-chart/position-chart';
 import { RankList } from '../../shared/components/rank-list/rank-list';
@@ -54,6 +57,7 @@ interface SquadLeader {
 @Component({
   selector: 'app-time',
   imports: [
+    BackLink,
     Card,
     Crest,
     FavoriteHeart,
@@ -120,6 +124,34 @@ export class Time {
     const row = this.row();
     return table && row ? (positionZones(table)[row.rank - 1] ?? null) : null;
   });
+
+  /**
+   * Projeção: chance de terminar em cada posição, pela mesma simulação das chances do campeonato (os jogos
+   * que faltam, os rolando com o placar atual). Só as posições com chance de 0,5% ou mais. `undefined`
+   * carregando; `null` sem o que projetar (começo da temporada ou campeonato encerrado: o motivo em `projectionNote`).
+   */
+  protected projection = computed<ProjectionRow[] | null | undefined>(() => {
+    const standings = this.standings();
+    const remaining = this.remaining();
+    if (!standings || !remaining) return undefined;
+    if (medianPlayed(standings) < PROJECTION_MIN_GAMES) return null;
+    const { table, matches } = seasonSimulation(standings, this.finished(), [...this.live.byId().values()], remaining);
+    if (!matches.some((m) => m.home === this.teamId() || m.away === this.teamId())) return null;
+    const positions = simulateChances(table, matches, []).get(this.teamId())?.positions;
+    if (!positions) return null;
+    const zones = positionZones(table);
+    const best = Math.max(...positions);
+    return positions
+      .map((p, i) => ({ position: i + 1, chance: p, text: formatChance(p), width: (p / best) * 100, zone: zones[i]?.id ?? null, best: p === best }))
+      .filter((r) => r.chance >= 0.005);
+  });
+  protected projectionNote = computed(() => {
+    const standings = this.standings();
+    return standings && medianPlayed(standings) < PROJECTION_MIN_GAMES
+      ? `A projeção aparece depois que os times disputarem ${PROJECTION_MIN_GAMES} jogos.`
+      : 'Campeonato encerrado para o time: a posição final já está definida.';
+  });
+  protected projectionSubtitle = `Chance de terminar em cada posição · ${formatNumber(SIMULATIONS)} simulações`;
 
   protected history = computed(() => {
     const f = this.finished();
@@ -245,4 +277,25 @@ export class Time {
 
   protected ratingClass = ratingClass;
   protected skeleton = Array.from({ length: GAMES }, (_, i) => i);
+}
+
+/** Linha da projeção: uma posição final e a chance de o time terminar nela. */
+interface ProjectionRow {
+  position: number;
+  chance: number;
+  text: string;
+  /** Largura da barra (%), em relação à posição mais provável. */
+  width: number;
+  /** Zona da posição (cor da barra, como na classificação). */
+  zone: string | null;
+  best: boolean;
+}
+
+// Jogos da maioria dos times para a projeção aparecer (as mesmas das chances do campeonato).
+const PROJECTION_MIN_GAMES = 5;
+
+/** Jogos disputados pela maioria dos times (mediana): um jogo adiado não muda a conta. */
+function medianPlayed(table: Standing[]): number {
+  const played = table.map((s) => s.all.played).sort((a, b) => a - b);
+  return played[Math.floor(played.length / 2)] ?? 0;
 }

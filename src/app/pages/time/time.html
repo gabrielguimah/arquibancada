@@ -1,5 +1,5 @@
 <div class="page" [attr.data-section]="section()">
-  <a class="back-link" routerLink="/times"><mat-icon aria-hidden="true">chevron_left</mat-icon>Times</a>
+  <app-back-link fallback="/times" fallbackLabel="Times" />
 
   @if (failed()) {
     <app-card class="hero">
@@ -67,6 +67,29 @@
     <div class="grid">
       <div class="col col-resumo">
         <app-position-chart [team]="team()" [history]="history()" [standings]="table()" />
+
+        <!-- Projeção: chance de terminar em cada posição (barra na cor da zona da posição). -->
+        <app-card class="projection" icon="query_stats" heading="Projeção" [subtitle]="projectionSubtitle" [loading]="projection() === undefined">
+          @if (projection(); as rows) {
+            <ol class="projection-rows">
+              @for (r of rows; track r.position) {
+                <li [class.best]="r.best">
+                  <span class="pos">{{ r.position }}º</span>
+                  <span class="track" aria-hidden="true"><span [class]="'bar ' + (r.zone ?? 'none')" [style.width.%]="r.width"></span></span>
+                  <span class="chance">{{ r.text }}</span>
+                </li>
+              }
+            </ol>
+          } @else if (projection() === null) {
+            <app-notice>{{ projectionNote() }}</app-notice>
+          } @else {
+            <ol class="projection-rows" aria-hidden="true">
+              @for (i of [0, 1, 2, 3]; track i) {
+                <li><span class="sk sk-pos"></span><span class="track"><span class="sk sk-bar" [style.width.%]="80 - i * 18"></span></span><span class="sk sk-chance"></span></li>
+              }
+            </ol>
+          }
+        </app-card>
 
         <app-card icon="leaderboard" heading="Estatísticas" subtitle="Posição entre os 20 times, na temporada" [loading]="!ranks()">
           @if (ranks(); as list) {

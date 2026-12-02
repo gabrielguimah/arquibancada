@@ -1,5 +1,5 @@
 <div class="page">
-  <a class="back-link" routerLink="/"><mat-icon aria-hidden="true">chevron_left</mat-icon>Campeonato</a>
+  <app-back-link fallback="/" fallbackLabel="Campeonato" />
 
   @if (fixture(); as f) {
     <app-card class="header" [class.live]="live()" label="Partida">
@@ -114,6 +114,11 @@
       </mat-menu>
     </app-card>
 
+    <!-- Chances de vitória e empate (antes do jogo e ao vivo), entre o placar e as seções. -->
+    @if (showOdds()) {
+      <app-match-odds class="odds" [home]="f.teams.home" [away]="f.teams.away" [chances]="odds()" [live]="live()" />
+    }
+
     <ng-container [ngTemplateOutlet]="tabsBar" />
 
     <!-- Computador: lance a lance e estatísticas empilhados em 1/3; escalações e, embaixo, últimos 5 jogos em 2/3. -->
@@ -140,6 +145,9 @@
       </div>
       <div class="meta" aria-hidden="true"><span class="sk sk-meta"></span></div>
     </app-card>
+
+    <!-- Esqueleto das chances de vitória, entre o placar e as seções (como o card pronto). -->
+    <app-match-odds class="odds" />
 
     <!-- Esqueletos das seções, no mesmo lugar dos cards (no celular, o seletor já funciona). -->
     <ng-container [ngTemplateOutlet]="tabsBar" />

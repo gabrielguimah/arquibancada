@@ -65,8 +65,8 @@
                 @if (isBest(p)) {
                   <span class="star" aria-label="Melhor da rodada"><mat-icon>star</mat-icon></span>
                 }
-                <!-- Escudo no círculo branco (o fundo fica em volta: o escudo é centralizado pela diretiva crest). -->
-                <span class="badge"><img crest [src]="p.team.logo" alt="" width="16" height="16" loading="lazy" /></span>
+                <!-- Escudo no canto de baixo, à direita da foto (a nota fica à esquerda). -->
+                <span class="badge"><img crest [src]="p.team.logo" alt="" width="24" height="24" loading="lazy" /></span>
                 <span [class]="ratingClass(p.rating) + ' rating'">{{ ratingLabel(p) }}</span>
               </span>
               <span class="name">{{ p.player.name }}</span>

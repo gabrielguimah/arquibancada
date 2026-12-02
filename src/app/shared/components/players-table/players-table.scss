@@ -223,6 +223,111 @@ thead .sorted {
   padding: 12px 16px;
 }
 
+/* Busca pelo nome */
+
+// Lupa no fim do título (como as setas dos outros cards): redonda, cheia quando a busca está aberta.
+.search-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--button-bg);
+  color: var(--button-text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--button-bg-hover);
+  }
+
+  &.on {
+    background: var(--accent);
+    color: var(--surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+// Campo entre as abas e a tabela: pílula com a lupa à esquerda e o "x" para limpar à direita.
+.search {
+  position: relative;
+  margin: 0 16px 12px;
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 38px;
+    padding: 0 38px 0 38px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    // 16 px: menos que isso, o iPhone dá zoom na página ao tocar no campo.
+    font-size: 16px;
+
+    &::placeholder {
+      color: $muted;
+    }
+
+    &:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+  }
+}
+
+.search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  color: $muted;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: $muted;
+  cursor: pointer;
+  transform: translateY(-50%);
+
+  &:hover {
+    background: var(--button-bg);
+  }
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
 // Aviso no lugar da tabela: as abas já deixam o respiro em cima.
 app-notice.message {
   padding-top: 0;

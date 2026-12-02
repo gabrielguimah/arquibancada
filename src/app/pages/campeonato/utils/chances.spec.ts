@@ -1,5 +1,5 @@
 import { Standing } from '../../../api/api-football';
-import { ChanceZone, SimMatch, formatChance, simulateChances } from './chances';
+import { ChanceZone, SimMatch, formatChance, matchChances, simulateChances } from './chances';
 
 function row(id: number, points: number, played = 36, gf = 50, ga = 50, win = Math.floor(points / 3)): Standing {
   return {
@@ -50,6 +50,35 @@ describe('simulateChances', () => {
     const table = [row(1, 60), row(2, 59), row(3, 58), row(4, 57)];
     const matches = [game(1, 2), game(3, 4)];
     expect(simulateChances(table, matches, zones, 1000)).toEqual(simulateChances(table, matches, zones, 1000));
+  });
+});
+
+describe('projeção e chances de um jogo', () => {
+  it('a chance de cada posição soma 100% para cada time e por posição', () => {
+    const table = [row(1, 70), row(2, 68), row(3, 66), row(4, 40)];
+    const result = simulateChances(table, [game(1, 2), game(3, 4), game(2, 3), game(4, 1)], [], 2000);
+    for (const t of result.values()) expect(t.positions.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
+    for (let pos = 0; pos < 4; pos++) expect([...result.values()].reduce((sum, t) => sum + t.positions[pos], 0)).toBeCloseTo(1, 6);
+    // O lanterna, 26 pontos atrás com 2 jogos, termina em 4º.
+    expect(result.get(4)!.positions[3]).toBe(1);
+  });
+
+  it('jogo: vitória, empate e derrota somam 100%; o mando de campo pesa; time fora da tabela, sem chances', () => {
+    const table = [row(1, 50), row(2, 50)];
+    const c = matchChances(table, game(1, 2))!;
+    expect(c.home + c.draw + c.away).toBeCloseTo(1, 9);
+    expect(c.home).toBeGreaterThan(c.away);
+    // Times iguais: trocar o mando troca as chances.
+    const reversed = matchChances(table, game(2, 1))!;
+    expect(reversed.home).toBeCloseTo(c.home, 9);
+    expect(reversed.away).toBeCloseTo(c.away, 9);
+    expect(matchChances(table, game(1, 99))).toBeNull();
+  });
+
+  it('jogo em andamento: parte do placar, com o tempo que falta', () => {
+    const table = [row(1, 50), row(2, 50)];
+    expect(matchChances(table, game(1, 2, { homeGoals: 0, awayGoals: 2, remaining: 0 }))).toEqual({ home: 0, draw: 0, away: 1 });
+    expect(matchChances(table, game(1, 2, { homeGoals: 0, awayGoals: 2, remaining: 0.1 }))!.away).toBeGreaterThan(0.9);
   });
 });
 

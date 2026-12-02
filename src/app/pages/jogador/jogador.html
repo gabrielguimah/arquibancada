@@ -1,5 +1,5 @@
 <div class="page" [attr.data-section]="section()">
-  <a class="back-link" routerLink="/jogadores"><mat-icon aria-hidden="true">chevron_left</mat-icon>Jogadores</a>
+  <app-back-link fallback="/jogadores" fallbackLabel="Jogadores" />
 
   @if (statsMessage(); as m) {
     <app-card class="hero">

@@ -2,12 +2,17 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { ApiFootball, Broadcast, Fixture, FixtureEvent, TeamForm } from '../../api/api-football';
+import { ApiFootball, Broadcast, Fixture, FixtureEvent, Standing, TeamForm } from '../../api/api-football';
 import { highlights } from './utils/match-header';
 import { Partida, refreshDelay } from './partida';
 
 const botafogo = { id: 120, name: 'Botafogo', logo: '' };
 const saoPaulo = { id: 126, name: 'São Paulo', logo: '' };
+
+/** Linha da classificação com o que as chances de vitória usam (jogos e gols feitos e sofridos). */
+function standing(team: typeof botafogo, played: number, scored: number, conceded: number): Standing {
+  return { team, all: { played, goals: { for: scored, against: conceded } } } as unknown as Standing;
+}
 
 function goal(team: typeof botafogo, player: string, elapsed: number, detail = 'Normal Goal', extra: number | null = null, type = 'Goal'): FixtureEvent {
   return { time: { elapsed, extra }, team, player: { id: null, name: player }, assist: { id: null, name: null }, type, detail };
@@ -77,10 +82,13 @@ describe('Página da partida', () => {
   let broadcasts: Broadcast[] = [];
   let teamForms: TeamForm[] = [];
   let pending: Subject<Broadcast[]> | null = null;
+  // Times iguais na temporada: só o mando de campo separa as chances.
+  let standings: Standing[] = [];
   beforeEach(() => {
     broadcasts = [];
     teamForms = [];
     pending = null;
+    standings = [standing(botafogo, 20, 25, 25), standing(saoPaulo, 20, 25, 25)];
   });
 
   // Busca da partida (cada teste pode trocar; padrão: responde com `f`).
@@ -95,7 +103,7 @@ describe('Página da partida', () => {
       imports: [Partida],
       providers: [
         provideRouter([]),
-        { provide: ApiFootball, useValue: { fixture: () => (fixtureCall ? fixtureCall(f) : of(f)), injuries: () => of([]), coach: () => of(null), broadcasts: () => pending ?? of(broadcasts), teamForm: () => of(teamForms) } },
+        { provide: ApiFootball, useValue: { fixture: () => (fixtureCall ? fixtureCall(f) : of(f)), standings: () => of(standings), injuries: () => of([]), coach: () => of(null), broadcasts: () => pending ?? of(broadcasts), teamForm: () => of(teamForms) } },
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id })) } },
       ],
     });
@@ -120,10 +128,30 @@ describe('Página da partida', () => {
     expect(chips(1)[0].classList).toContain('live');
   });
 
+  it('chances de vitória: antes do jogo (o mandante à frente, entre times iguais) e ao vivo, pelo placar; encerrado, não', () => {
+    const chances = (el: HTMLElement) => [...el.querySelectorAll('app-match-odds .side strong')].map((s) => Number.parseInt(s.textContent!, 10));
+    let el = render(match([0, 0], [], 'NS'));
+    const [home, draw, away] = chances(el);
+    expect(home).toBeGreaterThan(away);
+    expect(home + draw + away).toBeGreaterThanOrEqual(99);
+    expect(el.querySelector('app-match-odds .bar')?.getAttribute('aria-label')).toContain('Botafogo');
+    // Visitante vencendo por 2 aos 80': quase certo.
+    const late = match([0, 2], [], '2H');
+    late.fixture.status.elapsed = 80;
+    el = render(late);
+    expect(chances(el)[2]).toBeGreaterThan(90);
+    el = render(match([0, 2], [], 'FT'));
+    expect(el.querySelector('app-match-odds')).toBeNull();
+    // Sem os dois times na classificação, sem card (não fica carregando).
+    standings = [];
+    el = render(match([0, 0], [], 'NS'));
+    expect(el.querySelector('app-match-odds')).toBeNull();
+  });
+
   it('jogo ao vivo: todos os cards da partida com o título no azul do ao vivo e a bolinha', () => {
     teamForms = [];
     const el = render(match([0, 1], [], '2H'));
-    const titles = ['app-match-timeline .card-title-row', 'app-match-stats .card-title-row', 'app-match-lineups .card-title-row', 'app-match-form .card-title-row'];
+    const titles = ['app-match-odds .card-title-row', 'app-match-timeline .card-title-row', 'app-match-stats .card-title-row', 'app-match-lineups .card-title-row', 'app-match-form .card-title-row'];
     for (const sel of titles) {
       const title = el.querySelector(sel);
       // Estatísticas só aparece com estatísticas na resposta; os outros três sempre.

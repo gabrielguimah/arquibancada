@@ -11,6 +11,7 @@ import { GoalNotifier } from './shared/services/goal-notifier';
 import { GoalSounds } from './shared/services/goal-sounds';
 import { GoalToasts } from './shared/components/goal-toasts/goal-toasts';
 import { ThemeService } from './shared/services/theme';
+import { NavigationHistory } from './shared/services/navigation-history';
 
 @Component({
   selector: 'app-root',
@@ -25,6 +26,8 @@ export class App {
   protected readonly sounds = inject(GoalSounds);
   protected readonly favorite = inject(FavoriteTeam);
   private readonly injector = inject(Injector);
+  // Começa com o site, para guardar desde a primeira página (o "Voltar" das páginas de detalhe usa).
+  private readonly history = inject(NavigationHistory);
 
   /** A modal (e a biblioteca de diálogos) só é baixada no primeiro clique: fica fora do carregamento inicial. */
   protected async openFavorite() {

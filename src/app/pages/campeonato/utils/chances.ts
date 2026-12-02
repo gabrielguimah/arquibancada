@@ -1,4 +1,6 @@
-import { Standing } from '../../../api/api-football';
+import { Fixture, Standing } from '../../../api/api-football';
+import { isLive } from '../../../shared/components/fixture-card/fixture-card';
+import { FINISHED, liveStandings } from './live-standings';
 
 /** Zona de uma posição da tabela, para as chances (a pré-Libertadores conta como Libertadores). */
 export type ChanceZone = 'libertadores' | 'sulamericana' | 'rebaixamento' | null;
@@ -20,6 +22,18 @@ export interface TeamChances {
   libertadores: number;
   sulamericana: number;
   relegation: number;
+}
+
+/** Chances do time e a de terminar em cada posição (`positions[0]`: 1º lugar). */
+export interface TeamProjection extends TeamChances {
+  positions: number[];
+}
+
+/** Chance (0 a 1) de cada resultado de um jogo. */
+export interface MatchChances {
+  home: number;
+  draw: number;
+  away: number;
 }
 
 export const SIMULATIONS = 10_000;
@@ -48,33 +62,20 @@ export function simulateChances(
   zones: ChanceZone[],
   runs = SIMULATIONS,
   seed = 2026,
-): Map<number, TeamChances> {
+): Map<number, TeamProjection> {
   const n = table.length;
-  const index = new Map(table.map((s, i) => [s.team.id, i]));
-  const played = table.reduce((t, s) => t + s.all.played, 0);
-  const scored = table.reduce((t, s) => t + s.all.goals.for, 0);
-  const mu = played ? scored / played : 1.2;
-  const strength = (goals: number, games: number) => (goals + PRIOR_GAMES * mu) / ((games + PRIOR_GAMES) * mu);
-  const attack = table.map((s) => strength(s.all.goals.for, s.all.played));
-  const defense = table.map((s) => strength(s.all.goals.against, s.all.played));
-
+  const model = teamModel(table);
   const games = matches
-    .filter((m) => index.has(m.home) && index.has(m.away))
+    .filter((m) => model.index.has(m.home) && model.index.has(m.away))
     .map((m) => {
-      const h = index.get(m.home)!;
-      const a = index.get(m.away)!;
-      const left = Math.min(1, Math.max(0, m.remaining));
-      return {
-        h,
-        a,
-        hg: m.homeGoals,
-        ag: m.awayGoals,
-        lh: mu * HOME_FACTOR * attack[h] * defense[a] * left,
-        la: mu * AWAY_FACTOR * attack[a] * defense[h] * left,
-      };
+      const h = model.index.get(m.home)!;
+      const a = model.index.get(m.away)!;
+      return { h, a, hg: m.homeGoals, ag: m.awayGoals, ...expectedGoals(model, h, a, m.remaining) };
     });
 
   const counts = table.map(() => ({ title: 0, libertadores: 0, sulamericana: 0, relegation: 0 }));
+  // Vezes que cada time (linha) terminou em cada posição (coluna).
+  const finish = new Float64Array(n * n);
   const random = mulberry32(seed);
   const points = new Float64Array(n);
   const wins = new Float64Array(n);
@@ -112,6 +113,7 @@ export function simulateChances(
     }
     order.sort((x, y) => points[y] - points[x] || wins[y] - wins[x] || diff[y] - diff[x] || goals[y] - goals[x] || lot[x] - lot[y]);
     for (let pos = 0; pos < n; pos++) {
+      finish[order[pos] * n + pos]++;
       const c = counts[order[pos]];
       if (pos === 0) c.title++;
       const zone = zones[pos];
@@ -129,9 +131,118 @@ export function simulateChances(
         libertadores: counts[i].libertadores / runs,
         sulamericana: counts[i].sulamericana / runs,
         relegation: counts[i].relegation / runs,
+        positions: Array.from({ length: n }, (_, pos) => finish[i * n + pos] / runs),
       },
     ]),
   );
+}
+
+/** Força de cada time: ataque e defesa em relação à média da liga (gols por jogo), puxados para a média. */
+interface TeamModel {
+  index: Map<number, number>;
+  mu: number;
+  attack: number[];
+  defense: number[];
+}
+
+function teamModel(table: Standing[]): TeamModel {
+  const played = table.reduce((t, s) => t + s.all.played, 0);
+  const scored = table.reduce((t, s) => t + s.all.goals.for, 0);
+  const mu = played ? scored / played : 1.2;
+  const strength = (goals: number, games: number) => (goals + PRIOR_GAMES * mu) / ((games + PRIOR_GAMES) * mu);
+  return {
+    index: new Map(table.map((s, i) => [s.team.id, i])),
+    mu,
+    attack: table.map((s) => strength(s.all.goals.for, s.all.played)),
+    defense: table.map((s) => strength(s.all.goals.against, s.all.played)),
+  };
+}
+
+/** Gols esperados de cada lado no que falta do jogo (`remaining`: fração do tempo), com o fator casa/fora. */
+function expectedGoals(model: TeamModel, h: number, a: number, remaining: number): { lh: number; la: number } {
+  const left = Math.min(1, Math.max(0, remaining));
+  return {
+    lh: model.mu * HOME_FACTOR * model.attack[h] * model.defense[a] * left,
+    la: model.mu * AWAY_FACTOR * model.attack[a] * model.defense[h] * left,
+  };
+}
+
+// Gols a mais que entram na conta exata de um jogo: além disso, a chance é desprezível.
+const MAX_GOALS = 12;
+
+/**
+ * Chance de vitória do mandante, empate e vitória do visitante num jogo, pelo mesmo modelo das chances do
+ * campeonato (força pelos gols feitos e sofridos na temporada, fator casa), calculada na conta (sem sorteio).
+ * Jogo em andamento parte do placar atual, com o tempo que falta. `null` se algum time não está na tabela.
+ */
+export function matchChances(table: Standing[], m: SimMatch): MatchChances | null {
+  const model = teamModel(table);
+  const h = model.index.get(m.home);
+  const a = model.index.get(m.away);
+  if (h === undefined || a === undefined) return null;
+  const { lh, la } = expectedGoals(model, h, a, m.remaining);
+  const ph = poissonTable(lh);
+  const pa = poissonTable(la);
+  const result = { home: 0, draw: 0, away: 0 };
+  for (let i = 0; i < ph.length; i++) {
+    for (let j = 0; j < pa.length; j++) {
+      const p = ph[i] * pa[j];
+      const diff = m.homeGoals + i - (m.awayGoals + j);
+      if (diff > 0) result.home += p;
+      else if (diff < 0) result.away += p;
+      else result.draw += p;
+    }
+  }
+  // O que ficou de fora (mais de MAX_GOALS gols) é dividido na proporção, para somar 100%.
+  const total = result.home + result.draw + result.away;
+  return { home: result.home / total, draw: result.draw / total, away: result.away / total };
+}
+
+/** Chance de 0, 1, 2… gols (até MAX_GOALS) com média `lambda`. */
+function poissonTable(lambda: number): number[] {
+  const p = [Math.exp(-lambda)];
+  for (let k = 1; k <= MAX_GOALS; k++) p.push((p[k - 1] * lambda) / k);
+  return p;
+}
+
+/** Fração do jogo em andamento que ainda falta (pelo minuto): 1 antes de começar, 0,5 no intervalo. */
+export function remainingFraction(f: Fixture): number {
+  const { short, elapsed } = f.fixture.status;
+  if (NOT_STARTED.has(short)) return 1;
+  if (short === 'HT') return 0.5;
+  if (!['1H', '2H', 'LIVE'].includes(short)) return 0;
+  return Math.max(0, Math.min(1, (90 - (elapsed ?? 0)) / 90));
+}
+
+// Jogo que ainda não começou (adiado e sem data também: ainda vai ser disputado).
+export const NOT_STARTED = new Set(['NS', 'TBD', 'PST']);
+
+/**
+ * O que a simulação da temporada precisa, a partir da classificação da API: a tabela com os encerrados que
+ * ela ainda não contou (`finished`, os da temporada) e os jogos que faltam: os em andamento (`live`, com o
+ * placar e o tempo que falta) e os que não começaram (`remaining`; os que já estão rolando ou terminaram,
+ * mas a lista ainda não sabe, ficam de fora).
+ */
+export function seasonSimulation(
+  standings: Standing[],
+  finished: Fixture[] | null,
+  live: Fixture[],
+  remaining: Fixture[],
+): { table: Standing[]; matches: SimMatch[] } {
+  const table = liveStandings(standings, [], finished);
+  const running = live.filter(isLive);
+  const skip = new Set([...running.map((f) => f.fixture.id), ...(finished ?? []).filter((f) => FINISHED.has(f.fixture.status.short)).map((f) => f.fixture.id)]);
+  const toMatch = (f: Fixture): SimMatch => ({
+    home: f.teams.home.id,
+    away: f.teams.away.id,
+    homeGoals: f.goals.home ?? 0,
+    awayGoals: f.goals.away ?? 0,
+    remaining: remainingFraction(f),
+  });
+  return {
+    table,
+    matches: [...running.map(toMatch), ...remaining.filter((f) => !skip.has(f.fixture.id) && NOT_STARTED.has(f.fixture.status.short)).map(toMatch)],
+  };
 }
 
 /** Gols de Poisson com média `lambda` (método de Knuth: médias pequenas, como as de futebol). */

@@ -339,6 +339,78 @@ $muted: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
+/* Projeção: uma linha por posição final, com a barra na cor da zona (como na classificação). */
+
+.projection-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .best {
+    font-weight: 700;
+  }
+}
+
+.pos {
+  text-align: right;
+  color: $muted;
+
+  .best & {
+    color: var(--text);
+  }
+}
+
+.track {
+  display: block;
+  height: 12px;
+}
+
+.bar {
+  display: block;
+  min-width: 4px;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--muted);
+
+  @each $zone, $color in $zones {
+    &.#{$zone} {
+      background: $color;
+    }
+  }
+}
+
+.chance {
+  text-align: right;
+}
+
+.sk-pos {
+  justify-self: end;
+  width: 20px;
+  height: 12px;
+}
+
+.sk-bar {
+  display: block;
+  height: 12px;
+}
+
+.sk-chance {
+  justify-self: end;
+  width: 32px;
+  height: 12px;
+}
+
 /* Esqueleto */
 
 .sk-crest {

@@ -15,7 +15,7 @@ import { LiveFixtures } from '../../shared/services/live-fixtures';
 import { RoundNav } from '../../shared/components/round-nav/round-nav';
 import { FINISHED, liveStandings } from './utils/live-standings';
 import { OVER, roundStarted } from '../../shared/utils/fixture-status';
-import { CHANCE_COLUMNS, ChanceZone, SimMatch, simulateChances } from './utils/chances';
+import { CHANCE_COLUMNS, ChanceZone, NOT_STARTED, SimMatch, remainingFraction, simulateChances } from './utils/chances';
 import type { ChanceRow, UpcomingGame } from './season-chances/season-chances';
 import { SeasonChances } from './season-chances/season-chances';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -536,8 +536,6 @@ export class Campeonato {
 // Jogos que cada time precisa ter disputado (a maioria deles) para as chances aparecerem.
 const CHANCES_MIN_GAMES = 5;
 
-// Jogo que ainda não começou (adiado e sem data também: ainda vai ser disputado).
-const NOT_STARTED = new Set(['NS', 'TBD', 'PST']);
 
 // Motivos da opção Chances bloqueada (tooltip): com cadeado quando não há o que mostrar; sem cadeado
 // enquanto os dados carregam.
@@ -553,11 +551,4 @@ function medianPlayed(table: Standing[]): number {
   return played[Math.floor(played.length / 2)] ?? 0;
 }
 
-/** Fração do jogo em andamento que ainda falta (pelo minuto): 1 no início, 0,5 no intervalo. */
-function remainingFraction(f: Fixture): number {
-  const { short, elapsed } = f.fixture.status;
-  if (short === 'HT') return 0.5;
-  if (!['1H', '2H', 'LIVE'].includes(short)) return 0;
-  return Math.max(0, Math.min(1, (90 - (elapsed ?? 0)) / 90));
-}
 

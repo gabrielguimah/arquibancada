@@ -1,5 +1,6 @@
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { ApiFootball, PlayerRow, PlayerStats } from '../../../api/api-football';
@@ -34,13 +35,14 @@ interface Line {
 
 /**
  * Grade de jogadores: abas por tipo de estatística, totais ou médias (por jogo, por 90 minutos),
- * ordenação por qualquer coluna e paginação no rodapé. Os filtros vêm da página: Regulares/Todos e o
- * acumulado na de jogadores; na página de um time, só o acumulado, com o elenco todo daquele time.
+ * ordenação por qualquer coluna, busca pelo nome (lupa no título) e paginação no rodapé. Os filtros vêm da
+ * página: Regulares/Todos e o acumulado na de jogadores; na página de um time, só o acumulado, com o elenco
+ * todo daquele time.
  */
 @Component({
   selector: 'app-players-table',
   host: { '[class.one-team]': 'team() !== null' },
-  imports: [Card, Crest, Notice, Pager, MatTooltip, PlayerPhoto, RouterLink],
+  imports: [Card, Crest, MatIcon, Notice, Pager, MatTooltip, PlayerPhoto, RouterLink],
   templateUrl: './players-table.html',
   styleUrl: './players-table.scss',
 })
@@ -69,14 +71,34 @@ export class PlayersTable {
   protected message = signal<NoticeMessage | null>(null);
   protected tab = signal<PlayerTab>(PLAYER_TABS[0]);
   protected sort = signal<Sort>({ column: PLAYER_TABS[0].sort, ascending: false });
-  // Volta para a primeira página quando muda o filtro, a aba, o modo ou a ordenação.
+  /** Busca pelo nome: o campo aparece pela lupa do título; fechar limpa a busca. */
+  protected searchOpen = signal(false);
+  protected query = signal('');
+  private searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  // Volta para a primeira página quando muda o filtro, a aba, o modo, a ordenação ou a busca.
   protected page = linkedSignal({
-    source: () => [this.regulars(), this.team(), this.tab(), this.mode(), this.sort()],
+    source: () => [this.regulars(), this.team(), this.tab(), this.mode(), this.sort(), this.query()],
     computation: () => 1,
   });
 
-  /** Todas as linhas, já filtradas e ordenadas (a paginação recorta daqui). */
+  /** Linhas que a tabela mostra: as do filtro, com a busca por cima (cada uma mantém a posição na ordenação). */
   private lines = computed<Line[] | null>(() => {
+    const ranked = this.ranked();
+    const q = normalize(this.query());
+    // Pelo nome da tela ("B. Henrique") e pelo da API ("Bruno Henrique"): o primeiro nome também acha.
+    return q && ranked ? ranked.filter((l) => normalize(`${l.player.name} ${l.player.apiName ?? ''}`).includes(q)) : ranked;
+  });
+
+  /** Mensagem da tabela vazia: o filtro, ou a busca sem resultado (com o lembrete dos regulares). */
+  protected emptyText = computed(() => {
+    const q = this.query().trim();
+    if (!q) return 'Nenhum jogador neste filtro.';
+    const hint = this.team() === null && this.regulars() ? ' entre os regulares (em Filtros, escolha Todos para ver quem jogou pouco)' : '';
+    return `Nenhum jogador com "${q}"${hint}.`;
+  });
+
+  /** Todas as linhas do filtro, ordenadas e numeradas (a busca e a paginação recortam daqui). */
+  private ranked = computed<Line[] | null>(() => {
     const d = this.data();
     if (!d) return null;
     const tab = this.tab();
@@ -120,6 +142,10 @@ export class PlayersTable {
   protected empty = computed(() => this.lines()?.length === 0);
 
   constructor() {
+    // Campo da busca aberto: o cursor já vai para ele.
+    effect(() => {
+      if (this.searchOpen()) this.searchInput()?.nativeElement.focus();
+    });
     // A tabela é montada em segundo plano no Worker; enquanto não fica pronta, avisa e tenta de novo.
     this.api
       .playerStats()
@@ -134,6 +160,21 @@ export class PlayersTable {
         },
         error: () => this.message.set({ kind: 'error', text: 'Não foi possível carregar.' }),
       });
+  }
+
+  protected toggleSearch() {
+    if (this.searchOpen()) this.closeSearch();
+    else this.searchOpen.set(true);
+  }
+
+  protected closeSearch() {
+    this.searchOpen.set(false);
+    this.query.set('');
+  }
+
+  protected clearSearch() {
+    this.query.set('');
+    this.searchInput()?.nativeElement.focus();
   }
 
   protected selectTab(tab: PlayerTab) {
@@ -156,4 +197,14 @@ export class PlayersTable {
 
   protected ratingClass = ratingClass;
   protected noRating = { class: NO_RATING_CLASS, label: NO_RATING_LABEL, title: NO_RATING_TITLE };
+}
+
+/** Nome para a busca: sem acento, sem pontuação e em minúsculas ("M. Pereira" e "m pereira" batem). */
+function normalize(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .toLowerCase();
 }

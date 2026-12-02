@@ -1,8 +1,10 @@
+import { BackLink } from '../../shared/components/back-link/back-link';
 import { Card } from '../../shared/components/card/card';
 import { RetryImage } from '../../shared/directives/player-photo';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { finalize } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { ApiFootball, Coach, Fixture, Injury, LEAGUE, TeamForm } from '../../api/api-football';
@@ -24,6 +26,8 @@ import { matchStats } from './utils/stats';
 import { channelsFor } from './utils/broadcast';
 import { MatMenu, MatMenuTrigger } from '@angular/material/menu';
 import { Notice } from '../../shared/components/notice/notice';
+import { matchChances, remainingFraction } from '../campeonato/utils/chances';
+import { MatchOdds } from './match-odds/match-odds';
 
 interface HighlightRow {
   kind: HighlightKind;
@@ -77,9 +81,12 @@ export function refreshDelay(f: Fixture, now: number): number | null {
 }
 
 /** Página de uma partida (`/partida/:id`): por enquanto, o cabeçalho com placar, gols e informações. */
+// Bola rolando (tempo normal e intervalo): as chances de vitória contam o placar e o tempo que falta.
+const PLAYING = new Set(['1H', 'HT', '2H', 'LIVE']);
+
 @Component({
   selector: 'app-partida',
-  imports: [Notice, Card, Crest, RetryImage, FavoriteHeart, FormSkeleton, SectionTabs, LineupsSkeleton, MatIcon, MatMenu, MatMenuTrigger, MatchForm, MatchLineups, MatchStats, MatchTimeline, NgTemplateOutlet, RouterLink, StatsSkeleton, TimelineSkeleton],
+  imports: [BackLink, Notice, Card, Crest, RetryImage, FavoriteHeart, FormSkeleton, SectionTabs, LineupsSkeleton, MatIcon, MatMenu, MatMenuTrigger, MatchForm, MatchLineups, MatchOdds, MatchStats, MatchTimeline, NgTemplateOutlet, RouterLink, StatsSkeleton, TimelineSkeleton],
   templateUrl: './partida.html',
   styleUrl: './partida.scss',
 })
@@ -142,6 +149,30 @@ export class Partida {
   protected live = computed(() => {
     const f = this.fixture();
     return !!f && isLive(f);
+  });
+  /** Classificação (força de cada time para as chances de vitória); uma vez por página. */
+  private standings = toSignal(this.api.standings().pipe(catchError(() => of(null))), { initialValue: undefined });
+  /**
+   * Mostra as chances de vitória: antes do jogo e com a bola rolando (encerrado, adiado etc., não). Some se a
+   * classificação falhar ou não tiver os dois times; enquanto ela carrega, o card fica no esqueleto.
+   */
+  protected showOdds = computed(() => {
+    const f = this.fixture();
+    if (!f || !(NOT_STARTED.has(f.fixture.status.short) || PLAYING.has(f.fixture.status.short))) return false;
+    const table = this.standings();
+    return table === undefined || (table !== null && this.odds() !== null);
+  });
+  protected odds = computed(() => {
+    const f = this.fixture();
+    const table = this.standings();
+    if (!f || !table) return null;
+    return matchChances(table, {
+      home: f.teams.home.id,
+      away: f.teams.away.id,
+      homeGoals: f.goals.home ?? 0,
+      awayGoals: f.goals.away ?? 0,
+      remaining: remainingFraction(f),
+    });
   });
   protected started = computed(() => {
     const f = this.fixture();

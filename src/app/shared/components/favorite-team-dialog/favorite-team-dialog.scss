@@ -113,7 +113,10 @@ button.team {
   white-space: nowrap;
 }
 
+// Rodapé: o botão de remover centralizado na largura da modal.
 .foot {
+  display: flex;
+  justify-content: center;
   padding: 0 20px 16px;
 }
 

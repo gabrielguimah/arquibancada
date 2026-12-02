@@ -332,6 +332,8 @@ export interface PlayerProfile {
 export interface PlayerRow {
   id: number;
   name: string;
+  /** Nome como a API manda ("Bruno Henrique"), antes de abreviar: a busca pelo nome também olha este. */
+  apiName?: string;
   photo: string;
   /** Clube onde mais jogou no campeonato. */
   team: Team;
@@ -465,7 +467,7 @@ export class ApiFootball {
   playerStats(): Observable<PlayerStats> {
     return this.http
       .get<PlayerStats>(`${API_URL}/players/stats`, { params: { v: 2 } })
-      .pipe(map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, name: playerName(p.name), team: rename(p.team) })) })));
+      .pipe(map((r) => ({ ...r, players: r.players.map((p) => ({ ...p, name: playerName(p.name), apiName: p.name, team: rename(p.team) })) })));
   }
 
   /** Jogos do jogador na temporada, do mais recente ao mais antigo (página do jogador). */

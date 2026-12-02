@@ -85,7 +85,8 @@ $row-height: 51px;
   box-sizing: border-box;
   height: $row-height;
   display: grid;
-  grid-template-columns: 22px 36px minmax(0, 1fr) auto;
+  // Coluna da foto com espaço para o escudo, que sai pelo canto direito da foto.
+  grid-template-columns: 22px 46px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 7px 16px;
@@ -102,35 +103,36 @@ $row-height: 51px;
   text-align: center;
 }
 
+// Foto com o escudo no canto: tudo um link só, para o jogador.
 .photo {
   position: relative;
+  display: block;
   width: 36px;
   height: 36px;
+  border-radius: 50%;
 
-  .player-link {
-    display: block;
-    border-radius: 50%;
-  }
-
-  .player-link img {
+  .player-img {
     display: block;
     width: 36px;
     height: 36px;
   }
 
+  // Escudo no canto de baixo, à direita, saindo um pouco da foto (como no time da rodada do SofaScore):
+  // sem círculo atrás, o PNG do escudo já tem o fundo transparente.
   .badge {
     position: absolute;
-    right: -3px;
-    bottom: -3px;
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--surface);
+    right: -10px;
+    bottom: -4px;
+    display: block;
+    width: 20px;
+    height: 20px;
 
     img {
+      display: block;
+      width: 20px;
+      height: 20px;
       object-fit: contain;
+      filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.2));
     }
   }
 }

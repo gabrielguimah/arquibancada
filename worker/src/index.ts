@@ -911,6 +911,11 @@ export class ApiCache extends DurableObject<Env> {
   // Quantos jogos encerrados há na última lista lida (para notar um jogo que acabou).
   private finishedCount: { body: string; count: number } | null = null;
   private renamed = new Map<string, { source: string; names: Map<number, string>; body: string }>();
+  /**
+   * Última tabela de jogadores entregue (com os nomes do cadastro) e o número de jogos dela: sem isto, cada
+   * pedido lia os ~470 kB duas vezes e montava o texto de novo, e os outros pedidos esperavam na fila.
+   */
+  private statsMemo: { source: string; names: Map<number, string> | null; fixtures: number; body: string } | null = null;
   private namesSource: { fetchedAt: number; names: Map<number, string> } | null = null;
   private ratingsSource: { fetchedAt: number; ratings: Record<string, number> | null } | null = null;
   /** Jogos dos jogadores já lidos da chave (ver playerGames), para não ler o JSON grande a cada pedido. */
@@ -1274,16 +1279,19 @@ export class ApiCache extends DurableObject<Env> {
    */
   async playerStats(): Promise<CacheResult | CacheError> {
     const totals = this.read(playerTotalsKey(this.env.SEASON));
-    await this.refreshGameTotals(totals ? (JSON.parse(totals.body) as { fixtures: number }).fixtures : null);
+    // Mesma tabela da última vez: o número de jogos e o texto com os nomes já estão prontos.
+    let memo = totals && this.statsMemo?.source === totals.body ? this.statsMemo : null;
+    const counted = totals ? (memo?.fixtures ?? (JSON.parse(totals.body) as { fixtures: number }).fixtures) : null;
+    await this.refreshGameTotals(counted);
     if (totals) {
       const names = this.playerNames();
-      let body = totals.body;
-      if (names) {
-        const parsed = JSON.parse(body) as { players: PlayerStatsRow[] };
-        for (const row of parsed.players) row.name = names.get(row.id) ?? row.name;
-        body = JSON.stringify(parsed);
+      if (!memo || memo.names !== names) {
+        const parsed = JSON.parse(totals.body) as { fixtures: number; players: PlayerStatsRow[] };
+        if (names) for (const row of parsed.players) row.name = names.get(row.id) ?? row.name;
+        memo = { source: totals.body, names, fixtures: parsed.fixtures, body: names ? JSON.stringify(parsed) : totals.body };
+        this.statsMemo = memo;
       }
-      return { body, status: 'HIT', age: 0, ttl: PLAYER_STATS_BROWSER_TTL };
+      return { body: memo.body, status: 'HIT', age: 0, ttl: PLAYER_STATS_BROWSER_TTL };
     }
     return this.seasonPlayerStats();
   }
@@ -1923,8 +1931,10 @@ async function pushRoute(request: Request, env: Env, url: URL, cors: Record<stri
   return new Response('Não encontrado', { status: 404, headers: cors });
 }
 
+const JSON_TYPE = 'application/json; charset=utf-8';
+
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') {
       return new Response(null, {
@@ -1940,6 +1950,19 @@ export default {
     const stub = env.API_CACHE.getByName('global');
 
     if (url.pathname === '/status') return Response.json(await stub.status(), { headers: cors });
+
+    // Cópia na borda (o data center que atendeu, ex.: São Paulo): enquanto vale, responde sem ir ao Durable
+    // Object, que fica longe (~230 ms a mais por pedido). Vale o mesmo tempo que o navegador guardaria.
+    const edgeKey = new Request(url.toString());
+    const edge = await caches.default.match(edgeKey).catch(() => undefined);
+    if (edge) {
+      const storedAt = Number(edge.headers.get('x-stored-at'));
+      const maxAge = Number(edge.headers.get('x-max-age'));
+      const left = Math.max(0, maxAge - Math.floor((Date.now() - storedAt) / 1000));
+      return new Response(edge.body, {
+        headers: { ...cors, 'content-type': JSON_TYPE, 'cache-control': `public, max-age=${left}`, 'x-cache': 'EDGE' },
+      });
+    }
 
     try {
       const result =
@@ -1962,10 +1985,22 @@ export default {
                   : await stub.serve(cacheKey(url));
       if ('error' in result) return Response.json({ error: result.error }, { status: result.httpStatus, headers: cors });
       const maxAge = Math.max(0, result.ttl - result.age);
+      if (maxAge > 0) {
+        // Guarda na borda sem os cabeçalhos de CORS (dependem do site que pediu); a idade vai junto.
+        const copy = new Response(result.body, {
+          headers: {
+            'content-type': JSON_TYPE,
+            'cache-control': `public, max-age=${maxAge}`,
+            'x-stored-at': String(Date.now()),
+            'x-max-age': String(maxAge),
+          },
+        });
+        ctx.waitUntil(caches.default.put(edgeKey, copy).catch(() => undefined));
+      }
       return new Response(result.body, {
         headers: {
           ...cors,
-          'content-type': 'application/json; charset=utf-8',
+          'content-type': JSON_TYPE,
           'cache-control': `public, max-age=${maxAge}`,
           'x-cache': result.status,
         },

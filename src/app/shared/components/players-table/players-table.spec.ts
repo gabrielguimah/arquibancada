@@ -46,7 +46,9 @@ function player(id: number, over: Partial<PlayerRow> = {}): PlayerRow {
 
 // 30 regulares com notas de 6.00 a 8.90; um reserva (2 jogos) com a maior nota; um goleiro.
 const players: PlayerRow[] = [
-  ...Array.from({ length: 30 }, (_, i) => player(i + 1, { rating: 6 + i * 0.1, goals: i % 7 })),
+  ...Array.from({ length: 30 }, (_, i) =>
+    player(i + 1, { rating: 6 + i * 0.1, goals: i % 7, ...(i === 4 ? { name: 'J. Victor', apiName: 'João Victor' } : {}) }),
+  ),
   player(98, { appearances: 2, minutes: 90, rating: 9.5, goals: 1, team: { id: 2, name: 'Outro', logo: '' } }),
   player(99, { position: 'G', saves: 80, goalsConceded: 20, rating: 7.2, team: { id: 2, name: 'Outro', logo: '' } }),
 ];
@@ -78,6 +80,36 @@ describe('Tabela de jogadores', () => {
     expect(names()).toEqual(['Jogador 98', 'Jogador 99']);
     expect(el.querySelector('th.team, td.team')).toBeNull();
     expect(el.querySelector('.subtitle')?.textContent).toContain('do elenco todo');
+  });
+
+  it('lupa: busca pelo nome (sem acento e pontuação), mantendo a posição de cada um; fechar limpa a busca', () => {
+    const { fixture, el, names, ranks, click } = render();
+    expect(el.querySelector('.search')).toBeNull();
+    click('.search-toggle');
+    const input = el.querySelector<HTMLInputElement>('.search input')!;
+    expect(document.activeElement).toBe(input);
+    const type = (text: string) => {
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    // Maiúsculas e pontuação não importam; cada um fica com a posição da tabela (o 30 tem a maior nota).
+    type('JOGADOR. 30');
+    expect(names()).toEqual(['Jogador 30']);
+    expect(ranks()).toEqual(['1']);
+    // Também pelo nome como a API manda (o primeiro nome por extenso), sem acento.
+    type('joao');
+    expect(names()).toEqual(['J. Victor']);
+    type('jogador 1');
+    expect(names()).toEqual(['Jogador 19', 'Jogador 18', 'Jogador 17', 'Jogador 16', 'Jogador 15', 'Jogador 14', 'Jogador 13', 'Jogador 12', 'Jogador 11', 'Jogador 10']);
+    expect(ranks()[0]).toBe('12');
+    // Só regulares: o reserva não aparece, e o aviso lembra do filtro.
+    type('jogador 98');
+    expect(names()).toEqual([]);
+    expect(el.querySelector('tbody app-notice')?.textContent).toContain('entre os regulares');
+    click('.search-toggle');
+    expect(el.querySelector('.search')).toBeNull();
+    expect(names().length).toBe(PAGE_SIZE);
   });
 
   it('abre em Geral, só regulares, pela nota, 10 por página com paginação embaixo', () => {

@@ -8,6 +8,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { ApiFootball, PlayerGame, PlayerStats } from '../../api/api-football';
 import { retryWhileBuilding } from '../../api/retry';
+import { BackLink } from '../../shared/components/back-link/back-link';
 import { Card } from '../../shared/components/card/card';
 import { FiltersPanel } from '../../shared/components/filters-panel/filters-panel';
 import { FormChip, FormResult } from '../../shared/components/form-chip/form-chip';
@@ -54,7 +55,7 @@ interface GameLine {
  */
 @Component({
   selector: 'app-jogador',
-  imports: [Card, Crest, FiltersPanel, FormChip, MatIcon, MatTooltip, NgTemplateOutlet, Notice, Pager, PlayerPhoto, RankList, RetryImage, RatingChart, RouterLink, SectionTabs, ToggleGroup],
+  imports: [BackLink, Card, Crest, FiltersPanel, FormChip, MatIcon, MatTooltip, NgTemplateOutlet, Notice, Pager, PlayerPhoto, RankList, RetryImage, RatingChart, RouterLink, SectionTabs, ToggleGroup],
   templateUrl: './jogador.html',
   styleUrl: './jogador.scss',
 })

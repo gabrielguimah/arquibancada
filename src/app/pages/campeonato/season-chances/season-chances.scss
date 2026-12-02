@@ -87,9 +87,14 @@ td.clube {
 .clube {
   text-align: left;
 
-  img {
+  // Escudo (link para o time) no meio da linha, alinhado com o nome.
+  .crest-link {
     vertical-align: middle;
     margin-right: 8px;
+  }
+
+  img {
+    display: block;
   }
 
   .name {

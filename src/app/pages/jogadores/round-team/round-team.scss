@@ -102,22 +102,23 @@ $muted: var(--muted);
     border-width: 2px;
   }
 
-  // Escudo do time no canto de baixo, à esquerda, centralizado no círculo branco (tamanhos pares: o
-  // escudo fica no meio exato, sem meio pixel sobrando de um lado).
+  // Como no time da rodada do SofaScore: escudo no canto de baixo, à direita da foto, e nota à esquerda,
+  // no meio da altura, os dois um pouco por cima da borda. O escudo vai sem círculo atrás (o PNG tem fundo
+  // transparente), com uma sombra leve para não sumir no gramado.
   .badge {
     position: absolute;
-    left: -5px;
-    bottom: -3px;
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #fff;
+    right: -12px;
+    bottom: -5px;
+    display: block;
+    width: 24px;
+    height: 24px;
 
     img {
       display: block;
+      width: 24px;
+      height: 24px;
       object-fit: contain;
+      filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
     }
   }
 
@@ -125,8 +126,9 @@ $muted: var(--muted);
   // legível nos azuis mais claros.
   .rating {
     position: absolute;
-    right: -14px;
-    top: -6px;
+    top: 50%;
+    left: -22px;
+    transform: translateY(-50%);
     min-width: 0;
     padding: 1px 5px;
     font-size: 0.7rem;
@@ -140,8 +142,8 @@ $muted: var(--muted);
 // e foto com borda de destaque. A sombra da estrela garante que o branco apareça sobre o azul claro.
 .star {
   position: absolute;
-  left: -8px;
-  top: -6px;
+  left: -6px;
+  top: -10px;
   z-index: 1;
   display: flex;
   align-items: center;

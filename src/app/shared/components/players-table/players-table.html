@@ -1,5 +1,19 @@
 <!-- O subtítulo diz o que a tabela mostra: totais ou médias, e de quem (os filtros da página). -->
 <app-card class="table" icon="directions_run" [heading]="heading()" [subtitle]="subtitle()" [loading]="visible() === null && !message()" titleId="players-title" [flush]="true">
+<!-- Lupa: abre (e fecha) a busca pelo nome. -->
+<button
+  card-header-end
+  type="button"
+  class="search-toggle"
+  [class.on]="searchOpen()"
+  [attr.aria-expanded]="searchOpen()"
+  aria-controls="players-search"
+  [attr.aria-label]="searchOpen() ? 'Fechar a busca' : 'Pesquisar jogador pelo nome'"
+  [matTooltip]="searchOpen() ? 'Fechar a busca' : 'Pesquisar jogador'"
+  (click)="toggleSearch()"
+>
+  <mat-icon aria-hidden="true">search</mat-icon>
+</button>
 <!-- Abas: tipo de estatística. -->
 <div class="pills tabs" role="tablist" aria-label="Tipo de estatística">
   @for (t of tabs; track t.id) {
@@ -8,6 +22,30 @@
     </button>
   }
 </div>
+
+@if (searchOpen()) {
+  <div class="search" id="players-search" role="search">
+    <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+    <input
+      #searchInput
+      type="text"
+      inputmode="search"
+      enterkeyhint="search"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="Nome do jogador"
+      aria-label="Pesquisar jogador pelo nome"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+      (keydown.escape)="closeSearch()"
+    />
+    @if (query()) {
+      <button type="button" class="search-clear" aria-label="Limpar a busca" (click)="clearSearch()">
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    }
+  </div>
+}
 
 @if (message(); as m) {
   <app-notice class="message" [kind]="m.kind">{{ m.text }}</app-notice>
@@ -63,7 +101,7 @@
             </tr>
           } @empty {
             <tr>
-              <td class="message" [attr.colspan]="tab().columns.length + (team() === null ? 3 : 2)"><app-notice>Nenhum jogador neste filtro.</app-notice></td>
+              <td class="message" [attr.colspan]="tab().columns.length + (team() === null ? 3 : 2)"><app-notice>{{ emptyText() }}</app-notice></td>
             </tr>
           }
         } @else {
