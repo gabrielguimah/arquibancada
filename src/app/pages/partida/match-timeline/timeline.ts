@@ -1,5 +1,6 @@
 import { Fixture, FixtureEvent } from '../../../api/api-football';
 import { playerName } from '../../../shared/utils/player-name';
+import { VAR_DECISIONS } from '../../../shared/utils/var-decisions';
 import { goalSideOf, isGoal, minuteValue } from '../utils/match-header';
 import { FINISHED, PROGRESS } from '../../../shared/utils/fixture-status';
 
@@ -64,21 +65,6 @@ const CARD_REASONS: Record<string, string> = {
   'off the ball foul': 'Falta sem bola',
   'entering field': 'Entrada no campo sem autorização',
   'leaving field': 'Saída do campo sem autorização',
-};
-
-// Decisões do VAR (campo `detail`).
-const VAR_DECISIONS: Record<string, string> = {
-  'goal cancelled': 'Gol anulado',
-  'goal disallowed - offside': 'Gol anulado: impedimento',
-  'goal disallowed - handball': 'Gol anulado: mão na bola',
-  'goal disallowed - foul': 'Gol anulado: falta',
-  'goal confirmed': 'Gol confirmado',
-  'penalty confirmed': 'Pênalti confirmado',
-  'penalty cancelled': 'Pênalti cancelado',
-  'card upgrade confirmed': 'Cartão modificado',
-  'card upgrade': 'Cartão modificado',
-  'red card cancelled': 'Vermelho cancelado',
-  'card reviewed': 'Cartão revisado',
 };
 
 /**

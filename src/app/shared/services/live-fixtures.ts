@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiFootball, Fixture } from '../../api/api-football';
 import { isLive, todayInBrasilia } from '../components/fixture-card/fixture-card';
-import { fresher, notBehind } from '../utils/fixture-status';
+import { FINISHED, fresher, notBehind } from '../utils/fixture-status';
 
 export { fresher };
 
@@ -39,7 +39,10 @@ export class LiveFixtures {
     });
   }
 
-  /** Chamado a cada atualização com os jogos acompanhados (os avisos de gol usam isto). */
+  /**
+   * Chamado a cada atualização com os jogos acompanhados (os avisos usam isto) e, uma vez, com os que
+   * acabaram de terminar (para o aviso de fim de jogo; esses não entram em `byId`).
+   */
   onUpdate(listener: (fixtures: Fixture[]) => void) {
     this.listeners.push(listener);
   }
@@ -60,6 +63,8 @@ export class LiveFixtures {
     const watch = today.filter(
       (f) => isLive(f) || (f.fixture.status.short === 'NS' && f.fixture.timestamp * 1000 - now < KICKOFF_MARGIN_MS),
     );
+    // Acompanhados na última vez e já encerrados (como vieram na lista do dia).
+    const ended = today.filter((f) => this.byId().has(f.fixture.id) && FINISHED.has(f.fixture.status.short));
     if (watch.length) {
       const listed = new Map(today.map((f) => [f.fixture.id, f]));
       const previous = this.byId();
@@ -68,10 +73,11 @@ export class LiveFixtures {
         notBehind(previous.get(f.fixture.id), fresher(f, listed.get(f.fixture.id))),
       );
       this.byId.set(new Map(fixtures.map((f) => [f.fixture.id, f])));
-      this.listeners.forEach((l) => l(fixtures));
+      this.listeners.forEach((l) => l([...fixtures, ...ended]));
       return POLL_LIVE_MS;
     }
     this.byId.set(new Map());
+    if (ended.length) this.listeners.forEach((l) => l(ended));
     const upcoming = today
       .filter((f) => f.fixture.status.short === 'NS')
       .map((f) => f.fixture.timestamp * 1000 - KICKOFF_MARGIN_MS - now)

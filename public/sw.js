@@ -1,4 +1,4 @@
-// Service worker do Arquibancada: só serve para as notificações de gol. Não guarda nada em cache. É ele
+// Service worker do Arquibancada: só serve para as notificações dos jogos. Não guarda nada em cache. É ele
 // quem mostra todas, para nunca aparecer o mesmo aviso duas vezes (ver `firstShow`):
 // - avisos da própria página (site aberto em segundo plano), pelo evento `message`;
 // - push do Worker (site fechado, celular bloqueado), pelo evento `push`.
@@ -11,7 +11,7 @@ const API_URL = 'https://arquibancada-api.arquibancada-api.workers.dev';
 // navegadores aceitam não mostrar quando o site está na frente.
 const SAFARI = /Safari/.test(self.navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS/.test(self.navigator.userAgent);
 
-// Gol chegando por push. Com o site aberto e na frente, a página já avisa (com som): não repete.
+// Lance chegando por push. Com o site aberto e na frente, a página já avisa (com som): não repete.
 self.addEventListener('push', (event) => {
   let data = null;
   try {
@@ -26,8 +26,9 @@ self.addEventListener('push', (event) => {
       // sistema pode vir sem som. A página toca uma vez só por gol, mesmo se ela também o detectar.
       if (data.sound) clients.forEach((c) => c.postMessage({ source: 'arquibancada-push', tag: data.tag, sound: data.sound }));
       const onScreen = clients.some((c) => c.focused && c.visibilityState === 'visible');
-      // Aviso de gol (com `sound`): uma vez só. Os outros (confirmação de inscrição) sempre.
-      return show(data, { once: !!data.sound, skip: onScreen && !data.always && !SAFARI });
+      // Aviso de lance (`alert`; os de gol também têm `sound`): uma vez só. Os outros (confirmação de
+      // inscrição) sempre.
+      return show(data, { once: !!(data.alert || data.sound), skip: onScreen && !data.always && !SAFARI });
     }),
   );
 });

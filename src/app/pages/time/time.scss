@@ -186,7 +186,9 @@ $muted: var(--muted);
     'tabela tabela';
   grid-template-rows: auto 1fr auto;
   gap: 20px;
-  align-items: start;
+  // As duas colunas terminam na mesma altura (sem vão entre os cards e a tabela do elenco): a mais curta
+  // estica o último card dela até o fim.
+  align-items: stretch;
   margin-top: 20px;
 }
 
@@ -198,6 +200,13 @@ $muted: var(--muted);
 
 .col-resumo {
   grid-area: resumo;
+}
+
+.col-resumo,
+.col-elenco {
+  > :last-child {
+    flex: 1;
+  }
 }
 
 .col-jogos {

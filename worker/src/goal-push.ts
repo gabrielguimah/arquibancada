@@ -1,14 +1,16 @@
 import { DurableObject } from 'cloudflare:workers';
 import { teamName } from '../../src/app/api/team-names';
-import { GoalAlert, GoalEvent, WatchState, detectGoals, notificationText } from '../../src/app/shared/utils/goal-detect';
-import { LIVE_STATUSES, TZ, dayInBrasilia, fresher } from '../../src/app/shared/utils/fixture-status';
+import { GoalEvent, MatchAlert, WatchState, detectAlerts, notificationText } from '../../src/app/shared/utils/goal-detect';
+import { FINISHED, LIVE_STATUSES, TZ, dayInBrasilia, fresher } from '../../src/app/shared/utils/fixture-status';
+import { DEFAULT_FILTER, sameFilter, validFilter, wantsAlert } from '../../src/app/shared/utils/notification-prefs';
 import { keyFor } from './cache-key';
 import { PushTarget, Vapid, b64urlDecode, sendPush } from './web-push';
 
-// Avisos de gol por Web Push: chegam no celular e no computador mesmo com o site fechado. Um Durable
-// Object (`GoalPush`, instância única) guarda as inscrições e, enquanto houver alguma, acompanha os jogos
-// do dia pelo próprio alarme, com as mesmas buscas (e o mesmo cache) que o site faz em LiveFixtures:
-// com jogo rolando, a cada 15 s; sem jogo, acorda pouco antes do próximo início.
+// Avisos dos jogos por Web Push: chegam no celular e no computador mesmo com o site fechado. Um Durable
+// Object (`GoalPush`, instância única) guarda as inscrições (cada uma com o filtro de times e lances que a
+// pessoa escolheu) e, enquanto houver alguma, acompanha os jogos do dia pelo próprio alarme, com as mesmas
+// buscas (e o mesmo cache) que o site faz em LiveFixtures: com jogo rolando, a cada 15 s; sem jogo, acorda
+// pouco antes do próximo início. Jogo que acabou de terminar ganha uma última olhada (o aviso de fim).
 
 const CHECK_LIVE_MS = 15_000;
 const CHECK_IDLE_MAX_MS = 30 * 60_000;
@@ -16,7 +18,7 @@ const CHECK_IDLE_MAX_MS = 30 * 60_000;
 const KICKOFF_MARGIN_MS = 5 * 60_000;
 // Envios por execução do alarme (limite de subrequisições do Worker); o resto vai na execução seguinte.
 const SENDS_PER_RUN = 40;
-// Mensagem de gol guardada pelo serviço de push por até 10 min (aparelho sem sinal); depois, perdeu a graça.
+// Aviso guardado pelo serviço de push por até 10 min (aparelho sem sinal); depois, perdeu a graça.
 const GOAL_TTL_S = 600;
 const MAX_SUBSCRIPTIONS = 20_000;
 // Falhas seguidas (fora 404/410, que apagam na hora) até desistir de uma inscrição.
@@ -39,23 +41,29 @@ interface PushFixture {
 }
 
 /** Conteúdo da notificação (o service worker do site mostra como veio). Mesmo texto dos avisos do site. */
-function alertPayload(f: PushFixture, a: GoalAlert) {
-  const names = { home: teamName(f.teams.home), away: teamName(f.teams.away), team: teamName(a.event.team) };
+function alertPayload(f: PushFixture, a: MatchAlert) {
+  const names = { home: teamName(f.teams.home), away: teamName(f.teams.away), team: a.event ? teamName(a.event.team) : '' };
+  const goal = a.type === 'goal' || a.type === 'cancelled';
   return {
     ...notificationText(a, names, f.goals),
-    icon: a.event.team.logo,
+    // Escudo do time do lance; início, intervalo e fim: o do mandante.
+    icon: a.event?.team.logo ?? f.teams.home.logo,
     // Mesma `tag` do aviso do site: um substitui o outro em vez de aparecerem dois.
     tag: a.id,
     // Relativo ao site (o service worker completa): clicar abre a partida.
     path: `partida/${f.fixture.id}`,
-    // Som do site, se ele estiver aberto (sino no gol, bloop no anulado).
-    sound: a.type,
+    // Aviso de lance: o service worker mostra uma vez só (o serviço de push pode entregar de novo).
+    alert: true,
+    // Som do site, se ele estiver aberto (sino no gol, bloop no anulado); os outros lances, sem som.
+    ...(goal ? { sound: a.type } : {}),
   };
 }
 
 interface SubscriptionInput {
   endpoint?: unknown;
   keys?: { p256dh?: unknown; auth?: unknown };
+  /** Times e lances escolhidos (sem: o padrão, gols de todos os times). */
+  filter?: unknown;
 }
 
 /** Inscrição recebida do site, conferida; `null` se inválida ou de um serviço de push desconhecido. */
@@ -84,30 +92,45 @@ export class GoalPush extends DurableObject<Env> {
         CREATE TABLE IF NOT EXISTS watch (fixture INTEGER PRIMARY KEY, state TEXT NOT NULL, updated INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL, payload TEXT NOT NULL, ttl INTEGER NOT NULL, created INTEGER NOT NULL);
       `);
+      // Filtro de cada inscrição (JSON; NULL = o padrão), acrescentado depois: as inscrições antigas ficam no padrão.
+      const columns = this.ctx.storage.sql.exec<{ name: string }>('PRAGMA table_info(subs)').toArray();
+      if (!columns.some((c) => c.name === 'filter')) this.ctx.storage.sql.exec('ALTER TABLE subs ADD COLUMN filter TEXT');
     });
   }
 
-  /** Inscreve (ou atualiza) um navegador. Na primeira vez, manda uma notificação de confirmação. */
+  /**
+   * Inscreve (ou atualiza) um navegador, com o filtro de times e lances. Na primeira vez, manda uma
+   * notificação de confirmação. Filtro inválido: não inscreve (o site manda sempre um válido).
+   */
   async subscribe(input: SubscriptionInput | null): Promise<{ ok: boolean; error?: string }> {
     const sub = validSubscription(input);
     if (!sub) return { ok: false, error: 'Inscrição inválida' };
+    const filter = input?.filter === undefined ? undefined : validFilter(input.filter);
+    if (filter === null) return { ok: false, error: 'Filtro inválido' };
     const sql = this.ctx.storage.sql;
-    const current = sql.exec<{ p256dh: string; auth: string }>('SELECT p256dh, auth FROM subs WHERE endpoint = ?', sub.endpoint).toArray()[0];
-    // Já inscrito com as mesmas chaves (o site confirma de tempos em tempos): nada a gravar nem acordar.
-    if (current?.p256dh === sub.p256dh && current.auth === sub.auth) return { ok: true };
+    const current = sql
+      .exec<{ p256dh: string; auth: string; filter: string | null }>('SELECT p256dh, auth, filter FROM subs WHERE endpoint = ?', sub.endpoint)
+      .toArray()[0];
+    // O padrão fica como NULL (as inscrições de antes do filtro também). Sem filtro no pedido (o service
+    // worker renovando a inscrição, que não conhece as preferências): fica o que já estava.
+    const stored = filter === undefined ? (current?.filter ?? null) : sameFilter(filter, DEFAULT_FILTER) ? null : JSON.stringify(filter);
+    // Já inscrito com as mesmas chaves e o mesmo filtro (o site confirma de tempos em tempos): nada a gravar nem acordar.
+    if (current?.p256dh === sub.p256dh && current.auth === sub.auth && current.filter === stored) return { ok: true };
     const exists = !!current;
     if (!exists && this.countSubscriptions() >= MAX_SUBSCRIPTIONS) return { ok: false, error: 'Limite de inscrições atingido' };
     sql.exec(
-      'INSERT INTO subs (endpoint, p256dh, auth, created) VALUES (?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, failures = 0',
+      'INSERT INTO subs (endpoint, p256dh, auth, created, filter) VALUES (?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, filter = excluded.filter, failures = 0',
       sub.endpoint,
       sub.p256dh,
       sub.auth,
       Date.now(),
+      stored,
     );
+    if (current && current.p256dh === sub.p256dh && current.auth === sub.auth) return { ok: true };
     if (!exists) {
       const welcome = {
-        title: '🔔 Notificações de gol ligadas',
-        body: 'Os gols do Brasileirão vão chegar aqui, mesmo com o site fechado.',
+        title: '🔔 Notificações ligadas',
+        body: 'Os lances que você escolheu vão chegar aqui, mesmo com o site fechado.',
         tag: 'arquibancada-push-ligado',
         // Aparece mesmo com o site na frente (os gols, não: aí o aviso é o da página).
         always: true,
@@ -184,8 +207,20 @@ export class GoalPush extends DurableObject<Env> {
     const today = await this.fixtures(
       keyFor('fixtures', { date: dayInBrasilia(now), league: '71', season: this.env.SEASON, timezone: TZ }),
     );
+    // Jogos que estavam rolando na última olhada e agora acabaram: mais uma, para o aviso de fim (e os
+    // lances dos últimos segundos).
+    const states = new Map(
+      sql.exec<{ fixture: number; state: string }>('SELECT fixture, state FROM watch').toArray().map((r) => [r.fixture, JSON.parse(r.state) as WatchState]),
+    );
+    const justEnded = (f: PushFixture) => {
+      const before = states.get(f.fixture.id)?.status;
+      return FINISHED.has(f.fixture.status.short) && !!before && !FINISHED.has(before);
+    };
     const watch = today.filter(
-      (f) => LIVE_STATUSES.has(f.fixture.status.short) || (f.fixture.status.short === 'NS' && f.fixture.timestamp * 1000 - now < KICKOFF_MARGIN_MS),
+      (f) =>
+        LIVE_STATUSES.has(f.fixture.status.short) ||
+        (f.fixture.status.short === 'NS' && f.fixture.timestamp * 1000 - now < KICKOFF_MARGIN_MS) ||
+        justEnded(f),
     );
     if (!watch.length) {
       const upcoming = today
@@ -201,14 +236,23 @@ export class GoalPush extends DurableObject<Env> {
     // Em blocos de 20, na ordem da lista: a mesma chave que o site usa, então o cache é compartilhado.
     for (let i = 0; i < ids.length; i += 20) detailed.push(...(await this.fixtures(keyFor('fixtures', { ids: ids.slice(i, i + 20).join('-') }))));
 
+    // Filtros das inscrições (poucos diferentes, mesmo com muitos inscritos): cada aviso vai para os que o querem.
+    const filters = sql
+      .exec<{ filter: string | null }>('SELECT DISTINCT filter FROM subs')
+      .toArray()
+      .map((r) => ({ stored: r.filter, filter: (r.filter ? validFilter(JSON.parse(r.filter)) : null) ?? DEFAULT_FILTER }));
+
     for (const raw of detailed) {
       const f = fresher(raw, listed.get(raw.fixture.id));
-      const row = sql.exec<{ state: string }>('SELECT state FROM watch WHERE fixture = ?', f.fixture.id).toArray()[0];
-      const { state, alerts } = detectGoals(row ? (JSON.parse(row.state) as WatchState) : undefined, f);
+      const { state, alerts } = detectAlerts(states.get(f.fixture.id), f);
       sql.exec('INSERT OR REPLACE INTO watch (fixture, state, updated) VALUES (?, ?, ?)', f.fixture.id, JSON.stringify(state), now);
+      const teams = [f.teams.home.id, f.teams.away.id];
       for (const alert of alerts) {
         const payload = JSON.stringify(alertPayload(f, alert));
-        sql.exec('INSERT INTO outbox (endpoint, payload, ttl, created) SELECT endpoint, ?, ?, ? FROM subs', payload, GOAL_TTL_S, now);
+        for (const { stored, filter } of filters) {
+          if (!wantsAlert(filter, alert.type, teams)) continue;
+          sql.exec('INSERT INTO outbox (endpoint, payload, ttl, created) SELECT endpoint, ?, ?, ? FROM subs WHERE filter IS ?', payload, GOAL_TTL_S, now, stored);
+        }
       }
     }
     return CHECK_LIVE_MS;

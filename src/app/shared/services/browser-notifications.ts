@@ -1,10 +1,14 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import { API_URL, PUSH_PUBLIC_KEY } from '../../api/api-football';
+import { NotificationPrefs } from './notification-prefs';
 
 const STORAGE_KEY = 'arquibancada:notificacoes';
-// Última confirmação da inscrição com o Worker ({ endpoint, at }): no máximo uma por dia, não uma por visita.
+// Última confirmação da inscrição com o Worker ({ endpoint, filter, at }): no máximo uma por dia, não uma por
+// visita (a não ser que o filtro de times e lances mude).
 const SYNC_KEY = 'arquibancada:push';
 const SYNC_EVERY_MS = 24 * 3600_000;
+// Mudanças seguidas na tela de notificações viram um envio só, depois deste tempo sem mudar.
+const FILTER_SYNC_DELAY_MS = 1_200;
 
 export interface SystemNotification {
   title: string;
@@ -15,7 +19,8 @@ export interface SystemNotification {
 }
 
 /**
- * Notificações do sistema (popup no PC, notificação no celular) para os gols. Precisa da permissão do
+ * Notificações do sistema (popup no PC, notificação no celular) para os lances escolhidos na tela de
+ * notificações (padrão: gols de todos os times). Precisa da permissão do
  * navegador, pedida pelo sino do cabeçalho.
  *
  * Ao ligar, o navegador se inscreve no push do Worker: os gols chegam mesmo com o site fechado e o
@@ -36,8 +41,22 @@ export class BrowserNotifications {
    * uma promessa: um gol logo ao abrir o site espera a confirmação antes de decidir quem mostra.
    */
   private pushReady: Promise<boolean> = Promise.resolve(false);
+  private prefs = inject(NotificationPrefs);
+  private filterSync?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    // Times ou lances mudaram (ou o time do coração, com "só o time do coração"): manda o filtro novo.
+    let first = true;
+    effect(() => {
+      this.prefs.filter();
+      if (first) {
+        first = false;
+        return;
+      }
+      if (!this.enabled()) return;
+      clearTimeout(this.filterSync);
+      this.filterSync = setTimeout(() => (this.pushReady = this.subscribePush()), FILTER_SYNC_DELAY_MS);
+    });
     if (!this.supported || !this.enabled()) return;
     this.register();
     // Confirma a inscrição com o Worker (ele pode ter apagado uma inscrição expirada), uma vez por dia.
@@ -93,15 +112,17 @@ export class BrowserNotifications {
         subscription = null;
       }
       subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: serverKey });
-      const synced = readJson<{ endpoint: string; at: number }>(SYNC_KEY);
-      if (synced?.endpoint === subscription.endpoint && Date.now() - synced.at < SYNC_EVERY_MS) return true;
-      const res = await postToWorker('/push/subscribe', subscription);
+      const filter = this.prefs.filter();
+      const filterKey = JSON.stringify(filter);
+      const synced = readJson<{ endpoint: string; filter?: string; at: number }>(SYNC_KEY);
+      if (synced?.endpoint === subscription.endpoint && synced.filter === filterKey && Date.now() - synced.at < SYNC_EVERY_MS) return true;
+      const res = await postToWorker('/push/subscribe', { ...subscription.toJSON(), filter });
       // Desligado enquanto inscrevia: desfaz.
       if (!this.enabled()) {
         void this.unsubscribePush();
         return false;
       }
-      if (res.ok) writeJson(SYNC_KEY, { endpoint: subscription.endpoint, at: Date.now() });
+      if (res.ok) writeJson(SYNC_KEY, { endpoint: subscription.endpoint, filter: filterKey, at: Date.now() });
       return res.ok;
     } catch {
       return false;

@@ -8,10 +8,10 @@ import { BrowserNotifications } from './shared/services/browser-notifications';
 import { Crest } from './shared/directives/crest';
 import { FavoriteTeam } from './shared/services/favorite-team';
 import { GoalNotifier } from './shared/services/goal-notifier';
-import { GoalSounds } from './shared/services/goal-sounds';
 import { GoalToasts } from './shared/components/goal-toasts/goal-toasts';
 import { ThemeService } from './shared/services/theme';
 import { NavigationHistory } from './shared/services/navigation-history';
+import { NotificationPrefs } from './shared/services/notification-prefs';
 
 @Component({
   selector: 'app-root',
@@ -23,7 +23,7 @@ export class App {
   protected readonly season = SEASON;
   protected readonly theme = inject(ThemeService);
   protected readonly notifications = inject(BrowserNotifications);
-  protected readonly sounds = inject(GoalSounds);
+  protected readonly prefs = inject(NotificationPrefs);
   protected readonly favorite = inject(FavoriteTeam);
   private readonly injector = inject(Injector);
   // Começa com o site, para guardar desde a primeira página (o "Voltar" das páginas de detalhe usa).
@@ -35,19 +35,10 @@ export class App {
     openFavoriteTeamDialog(this.injector);
   }
 
-  /** Desligar as notificações desliga também o som. */
-  protected async toggleNotifications() {
-    await this.notifications.toggle();
-    if (!this.notifications.enabled() && this.sounds.enabled()) this.sounds.toggle();
-  }
-
-  /**
-   * Ligar o som liga também as notificações (na primeira vez, o navegador pede a permissão; precisa vir
-   * deste clique). Desligar o som não mexe nas notificações.
-   */
-  protected toggleSound() {
-    this.sounds.toggle();
-    if (this.sounds.enabled() && this.notifications.supported && !this.notifications.enabled()) void this.notifications.toggle();
+  /** Tela das notificações: baixada só no primeiro clique (fora do carregamento inicial). */
+  protected async openNotifications() {
+    const { openNotificationSettings } = await import('./shared/components/notification-settings/notification-settings');
+    openNotificationSettings(this.injector);
   }
 
   constructor() {

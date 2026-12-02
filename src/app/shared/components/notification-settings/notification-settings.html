@@ -1,0 +1,178 @@
+<header class="head">
+  <h2 id="notifications-title"><mat-icon class="bell" aria-hidden="true">notifications_active</mat-icon>Notificações</h2>
+  <button type="button" class="close" mat-dialog-close aria-label="Fechar"><mat-icon>close</mat-icon></button>
+</header>
+
+<div class="body">
+  <!-- 1. Liga/desliga -->
+  <section class="panel">
+    @if (notifications.supported) {
+      <button type="button" class="row toggle-row" role="switch" [attr.aria-checked]="notifications.enabled()" (click)="notifications.toggle()">
+        <span class="text">
+          <strong>Receber notificações</strong>
+          @if (notifications.permission() === 'denied') {
+            <small class="warn">Bloqueadas pelo navegador: libere nas configurações do site</small>
+          } @else {
+            <small>Chegam mesmo com o site fechado</small>
+          }
+        </span>
+        <span class="switch" [class.on]="notifications.enabled()" aria-hidden="true"></span>
+      </button>
+      <p class="summary">
+        @if (notifications.enabled()) {
+          <strong>Você vai receber:</strong> {{ prefs.summary() }}.
+        } @else {
+          <strong>Desligadas.</strong> Ative para receber os lances escolhidos abaixo.
+        }
+      </p>
+    } @else {
+      <app-notice>Este navegador não mostra notificações. No iPhone, adicione o site à tela de início (Compartilhar › Adicionar à Tela de Início) e abra por lá.</app-notice>
+    }
+  </section>
+
+  <div class="choices" [class.off]="notifications.supported && !notifications.enabled()">
+    <!-- 2. Por time -->
+    <section class="panel">
+      <h3>De quais times</h3>
+      <p class="hint">Os avisos são dos jogos desses times</p>
+      <div class="options" role="radiogroup" aria-label="De quais times">
+        <button type="button" class="option" role="radio" [class.on]="prefs.teams() === 'all'" [attr.aria-checked]="prefs.teams() === 'all'" (click)="setTeams('all')">
+          <span class="radio" aria-hidden="true"></span>
+          <span class="text"><strong>Todos os times</strong><small>Os 20 do Brasileirão · padrão</small></span>
+        </button>
+        <button type="button" class="option" role="radio" [class.on]="prefs.teams() === 'favorite'" [attr.aria-checked]="prefs.teams() === 'favorite'" (click)="setTeams('favorite')">
+          <span class="radio" aria-hidden="true"></span>
+          <span class="text">
+            <strong>Só o time do coração</strong>
+            @if (favorite.team(); as fav) {
+              <small class="fav"><img crest [src]="fav.logo" alt="" width="18" height="18" />{{ fav.name }}</small>
+            } @else {
+              <small>Você ainda não escolheu</small>
+            }
+          </span>
+          <mat-icon class="heart" aria-hidden="true">favorite</mat-icon>
+        </button>
+        @if (prefs.teams() === 'favorite' && !favorite.team()) {
+          <button type="button" class="link" (click)="chooseFavorite()">Escolher time do coração</button>
+        }
+        <button type="button" class="option" role="radio" [class.on]="prefs.teams() === 'pick'" [attr.aria-checked]="prefs.teams() === 'pick'" (click)="setTeams('pick')">
+          <span class="radio" aria-hidden="true"></span>
+          <span class="text">
+            <strong>Escolher times</strong>
+            <small>{{ prefs.teams() === 'pick' ? prefs.picked().length + (prefs.picked().length === 1 ? ' time escolhido' : ' times escolhidos') : 'Marque um ou mais' }}</small>
+          </span>
+        </button>
+      </div>
+
+      @if (prefs.teams() === 'pick') {
+        @if (teams(); as list) {
+          <div class="teams-head">
+            <span>{{ prefs.picked().length }} de {{ list.length }}</span>
+            <span class="actions">
+              <button type="button" class="link" (click)="pickAll()">Marcar todos</button>
+              <button type="button" class="link" (click)="prefs.picked.set([])">Limpar</button>
+            </span>
+          </div>
+          <ul class="teams" aria-label="Times">
+            @for (t of list; track t.id) {
+              @let on = prefs.picked().includes(t.id);
+              <li>
+                <button type="button" class="chip" role="checkbox" [class.on]="on" [attr.aria-checked]="on" (click)="prefs.toggleTeam(t.id)">
+                  <span class="box" aria-hidden="true"><mat-icon>check</mat-icon></span>
+                  <img crest [src]="t.logo" alt="" width="22" height="22" />
+                  <span class="name">{{ t.name }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        } @else if (failed()) {
+          <app-notice kind="error" [retryable]="true" (retry)="load()">Não foi possível carregar os times.</app-notice>
+        } @else {
+          <ul class="teams" aria-busy="true" aria-label="Carregando times">
+            @for (i of [0, 1, 2, 3, 4, 5]; track i) {
+              <li class="chip sk-chip" aria-hidden="true"><span class="sk sk-crest"></span><span class="sk sk-line"></span></li>
+            }
+          </ul>
+        }
+      }
+    </section>
+
+    <!-- 3. Por lance -->
+    <section class="panel">
+      <h3>Quais lances</h3>
+      <p class="hint">Padrão: só gols</p>
+      <div class="presets" aria-label="Atalhos">
+        @for (p of presets; track p.id) {
+          <button type="button" class="preset" [class.on]="presetActive(p.events)" [attr.aria-pressed]="presetActive(p.events)" (click)="applyPreset(p.events)">
+            {{ p.label }}
+          </button>
+        }
+      </div>
+      @for (g of groups; track g.label) {
+        <h4>{{ g.label }}</h4>
+        <ul class="events">
+          @for (e of g.events; track e.id) {
+            @let on = prefs.events().includes(e.id);
+            <li>
+              <button type="button" class="row toggle-row" role="switch" [attr.aria-checked]="on" (click)="toggleEvent(e.id)">
+                <span class="event-icon" aria-hidden="true">
+                  @switch (e.id) {
+                    @case ('yellow') {
+                      <span class="card-icon"></span>
+                    }
+                    @case ('red') {
+                      <span class="card-icon red"></span>
+                    }
+                    @case ('var') {
+                      <span class="var-badge">VAR</span>
+                    }
+                    @default {
+                      <mat-icon>{{ e.icon }}</mat-icon>
+                    }
+                  }
+                </span>
+                <span class="text">
+                  <strong>{{ e.label }}</strong>
+                </span>
+                <span class="switch" [class.on]="on" aria-hidden="true"></span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- 5. Exemplo -->
+    <section class="panel">
+      <h3>Como chega</h3>
+      @if (preview(); as p) {
+        <div class="preview">
+          <img class="app-icon" src="icon-192.png" alt="" width="36" height="36" />
+          <div class="text">
+            <span class="app"><span>Arquibancada</span><span>agora</span></span>
+            <strong>{{ p.title }}</strong>
+            <span class="preview-body">{{ p.body }}</span>
+          </div>
+        </div>
+      } @else {
+        <p class="hint">Nenhum lance ligado: nenhum aviso vai chegar.</p>
+      }
+    </section>
+  </div>
+
+  <!-- 4. Som (vale também para os avisos na tela, com o site aberto) -->
+  @if (sounds.supported) {
+    <section class="panel">
+      <button type="button" class="row toggle-row" role="switch" [attr.aria-checked]="sounds.enabled()" (click)="sounds.toggle()">
+        <span class="event-icon" aria-hidden="true"><mat-icon>{{ sounds.enabled() ? 'volume_up' : 'volume_off' }}</mat-icon></span>
+        <span class="text">
+          <strong>Som dos avisos</strong>
+          <small>Com o site aberto: sino no gol</small>
+        </span>
+        <span class="switch" [class.on]="sounds.enabled()" aria-hidden="true"></span>
+      </button>
+    </section>
+  }
+
+  <p class="saved">As escolhas valem na hora</p>
+</div>

@@ -1,7 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Fixture, FixtureEvent } from '../../api/api-football';
 import { BrowserNotifications, SystemNotification } from './browser-notifications';
-import { WatchState, detectGoals, minuteLabel, notificationText } from '../utils/goal-detect';
+import { MatchAlert, WatchState, detectAlerts, minuteLabel, notificationText } from '../utils/goal-detect';
+import { wantsAlert } from '../utils/notification-prefs';
+import { NotificationPrefs } from './notification-prefs';
 import { GoalSounds } from './goal-sounds';
 import { LiveFixtures } from './live-fixtures';
 
@@ -26,15 +28,18 @@ export interface GoalToast {
 }
 
 /**
- * Avisa quando sai gol nos jogos do dia, a cada atualização de LiveFixtures. Os gols que já existiam
- * quando o site abriu (ou quando o jogo entrou no acompanhamento) não geram aviso; só os novos. Nem os
- * que saíram com a aba ou o app congelado em segundo plano (ver MAX_GAP_MS).
+ * Avisa os lances dos jogos do dia, a cada atualização de LiveFixtures. Na tela, os gols (todos os jogos,
+ * com som); no sistema (site em segundo plano, sem push), os lances e times escolhidos na tela de
+ * notificações. Os lances que já existiam quando o site abriu (ou quando o jogo entrou no acompanhamento)
+ * não geram aviso; só os novos. Nem os que saíram com a aba ou o app congelado em segundo plano (ver
+ * MAX_GAP_MS).
  */
 @Injectable({ providedIn: 'root' })
 export class GoalNotifier {
   private live = inject(LiveFixtures);
   private system = inject(BrowserNotifications);
   private sounds = inject(GoalSounds);
+  private prefs = inject(NotificationPrefs);
   // O que já foi visto de cada jogo (regras em goal-detect, as mesmas do push do Worker).
   private states = new Map<number, WatchState<FixtureEvent>>();
   // Avisos que já tocaram o som (o mesmo gol chega pela página e pelo push, com o mesmo id).
@@ -79,12 +84,24 @@ export class GoalNotifier {
 
   /** `silent`: só guarda o que há agora (gols de quando a aba estava congelada não viram aviso). */
   private check(f: Fixture, silent = false) {
-    const { state, alerts } = detectGoals(this.states.get(f.fixture.id), f);
+    const { state, alerts } = detectAlerts(this.states.get(f.fixture.id), f);
     this.states.set(f.fixture.id, state);
     if (silent) return;
     for (const a of alerts) {
-      this.show({ id: a.id, type: a.type, fixture: f, goal: a.event, minute: minuteLabel(a.event), kind: kind(a.event), reason: a.reason });
+      if (a.type === 'goal' || a.type === 'cancelled') {
+        this.show({ id: a.id, type: a.type, fixture: f, goal: a.event, minute: minuteLabel(a.event), kind: kind(a.event), reason: a.reason });
+      } else {
+        this.notify(f, a);
+      }
     }
+  }
+
+  /** Lance que não é gol: só a notificação do sistema, se a pessoa escolheu esse lance e esse time. */
+  private notify(f: Fixture, a: MatchAlert<FixtureEvent>) {
+    if (!wantsAlert(this.prefs.filter(), a.type, [f.teams.home.id, f.teams.away.id])) return;
+    const { home, away } = f.teams;
+    const text = notificationText(a, { home: home.name, away: away.name, team: a.event?.team.name ?? '' }, f.goals);
+    void this.system.show({ ...text, icon: a.event?.team.logo ?? home.logo, tag: a.id });
   }
 
   private playOnce(id: string, type: GoalToast['type']) {
@@ -97,7 +114,8 @@ export class GoalNotifier {
     this.toasts.update((t) => [...t, toast]);
     // Com o site aberto, o som do site toca sempre (no PC, a notificação do sistema pode vir muda).
     this.playOnce(toast.id, toast.type);
-    void this.system.show(systemNotification(toast));
+    const { home, away } = toast.fixture.teams;
+    if (wantsAlert(this.prefs.filter(), toast.type, [home.id, away.id])) void this.system.show(systemNotification(toast));
     setTimeout(() => this.dismiss(toast.id), TOAST_MS);
   }
 }

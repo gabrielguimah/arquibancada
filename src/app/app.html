@@ -30,35 +30,17 @@
 
 <!-- Cada item liga/desliga sem fechar o menu (fecha clicando fora ou no Esc). -->
 <mat-menu #settings="matMenu" xPosition="before" class="settings-menu">
-  @if (notifications.supported) {
-    <button
-      mat-menu-item
-      role="menuitemcheckbox"
-      [attr.aria-checked]="notifications.enabled()"
-      (click)="$event.stopPropagation(); toggleNotifications()"
-    >
-      <mat-icon>{{ notifications.enabled() ? 'notifications_active' : 'notifications_off' }}</mat-icon>
-      <span class="item">
-        <span class="text">
-          Notificações de gol
-          @if (notifications.permission() === 'denied') {
-            <small>Bloqueadas: libere nas configurações do site</small>
-          }
-        </span>
-        <span class="switch" [class.on]="notifications.enabled()" aria-hidden="true"></span>
+  <!-- Notificações: abre a tela com os times e lances (e o som dos avisos). -->
+  <button mat-menu-item (click)="openNotifications()">
+    <mat-icon>{{ notifications.enabled() ? 'notifications_active' : 'notifications_off' }}</mat-icon>
+    <span class="item">
+      <span class="text">
+        Notificações
+        <small>{{ notifications.enabled() ? prefs.summary() : notifications.permission() === 'denied' ? 'Bloqueadas: libere nas configurações do site' : 'Desligadas' }}</small>
       </span>
-    </button>
-  }
-  @if (sounds.supported) {
-    <!-- Som dos avisos de gol (sino no gol, bloop no anulado). -->
-    <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="sounds.enabled()" (click)="$event.stopPropagation(); toggleSound()">
-      <mat-icon>{{ sounds.enabled() ? 'volume_up' : 'volume_off' }}</mat-icon>
-      <span class="item">
-        <span class="text">Som dos avisos</span>
-        <span class="switch" [class.on]="sounds.enabled()" aria-hidden="true"></span>
-      </span>
-    </button>
-  }
+      <mat-icon class="chevron" aria-hidden="true">chevron_right</mat-icon>
+    </span>
+  </button>
   <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="theme.dark()" (click)="$event.stopPropagation(); theme.setDark(!theme.dark())">
     <mat-icon>{{ theme.dark() ? 'dark_mode' : 'light_mode' }}</mat-icon>
     <span class="item">
