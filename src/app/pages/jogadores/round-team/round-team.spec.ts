@@ -140,3 +140,62 @@ describe('Rodada que o time da rodada abre', () => {
     expect(open({ R35: { games: 10, totalGames: 10 }, R36: { games: 0, totalGames: 10 } }, 'R36')).toBe('R35');
   });
 });
+
+describe('Jogador do time da rodada', () => {
+  it('abre os detalhes dele no jogo do time na rodada, com o link para a partida', async () => {
+    const round = 'Regular Season - 36';
+    const home = { id: 1, name: 'Time', logo: '' };
+    const away = { id: 2, name: 'Outro', logo: '' };
+    const star = player(9, { team: home, position: 'F' });
+    const id = star.player.id;
+    const base = { date: '', timestamp: 0, venue: { name: null, city: null }, status: { long: '', short: 'FT', elapsed: 90, extra: null } };
+    // Na rodada, um jogo do time (encerrado) e um de outros times.
+    const list = [
+      { fixture: { ...base, id: 50 }, teams: { home, away }, goals: { home: 2, away: 0 } },
+      { fixture: { ...base, id: 51 }, teams: { home: { id: 3, name: 'A', logo: '' }, away: { id: 4, name: 'B', logo: '' } }, goals: { home: 0, away: 0 } },
+    ];
+    const lineup = (team: typeof home, pid: number) => ({
+      team,
+      formation: '1',
+      startXI: [{ player: { id: pid, name: `J${pid}`, number: 9, pos: 'F', grid: '1:1' } }],
+      substitutes: [],
+      coach: null,
+    });
+    const full = {
+      ...list[0],
+      lineups: [lineup(home, id), lineup(away, 999)],
+      players: [{ team: home, players: [{ player: { id, name: `J${id}`, photo: '' }, statistics: [{ games: { minutes: 90, rating: '9.0', captain: false, substitute: false } }] }] }],
+      events: [],
+    };
+    const fixturesByIds = vi.fn(() => of([full]));
+    TestBed.configureTestingModule({
+      imports: [RoundTeamCard],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ApiFootball,
+          useValue: {
+            rounds: () => of([round]),
+            currentRound: () => of(round),
+            teamOfRound: () => of({ round, formation: '4-3-3', games: 10, totalGames: 10, players: [star] }),
+            fixtures: () => of(list),
+            fixturesByIds,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RoundTeamCard);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.spot-link')!.click();
+    const dialog = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLElement>('app-match-player h2');
+      if (!el) throw new Error('janela ainda fechada');
+      return el.closest('app-match-player') as HTMLElement;
+    });
+    // Só o jogo do time do jogador é buscado por completo.
+    expect(fixturesByIds).toHaveBeenCalledWith([50]);
+    expect(dialog.querySelector('h2')?.textContent).toContain(`J${id}`);
+    expect(dialog.querySelector('a.match')?.getAttribute('href')).toBe('/partida/50');
+    expect(dialog.querySelector('a.profile')?.getAttribute('href')).toBe(`/jogadores/${id}`);
+  });
+});

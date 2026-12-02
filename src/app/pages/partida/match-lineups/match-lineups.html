@@ -28,10 +28,8 @@
                         <span class="number">{{ p.number }}</span>
                         {{ p.captain ? '(c) ' : '' }}{{ p.name }}
                       </span>
-                      @if (p.id) {
-                        <!-- Link por cima do jogador inteiro (foto, ícones e nome): leva à página dele. -->
-                        <a class="player-link" [routerLink]="['/jogadores', p.id]" [attr.aria-label]="tip(p)"></a>
-                      }
+                      <!-- Botão por cima do jogador inteiro (foto, ícones e nome): abre os detalhes dele na partida. -->
+                      <button type="button" class="player-link" [attr.aria-label]="'Detalhes: ' + tip(p)" (click)="openPlayer(p.key)"></button>
                     </li>
                   }
                 </ol>
@@ -43,7 +41,7 @@
         <ng-container [ngTemplateOutlet]="teamBar" [ngTemplateOutletContext]="{ $implicit: d.away, side: 'away' }" />
       </div>
 
-      <app-match-bench [teams]="[d.home, d.away]" [injuries]="injuries()" [coaches]="coaches()" />
+      <app-match-bench [teams]="[d.home, d.away]" [injuries]="injuries()" [coaches]="coaches()" (selectPlayer)="openPlayer($event)" />
     </div>
   } @else {
     <app-notice class="message">Escalações ainda não divulgadas. Elas costumam sair cerca de 1 hora antes do jogo.</app-notice>

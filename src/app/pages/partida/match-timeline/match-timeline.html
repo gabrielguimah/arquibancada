@@ -42,22 +42,14 @@
             }
             <span class="text">
               <strong>
-                @if (item.mainId) {
-                  <a class="team-link" [routerLink]="['/jogadores', item.mainId]">{{ item.main }}</a>
-                } @else {
-                  {{ item.main }}
-                }
+                <ng-container [ngTemplateOutlet]="name" [ngTemplateOutletContext]="{ id: item.mainId, text: item.main }" />
               </strong>
               @if (item.secondary) {
                 <span class="secondary">
                   @if (item.assist) {
                     <mat-icon class="assist" svgIcon="chuteira" aria-label="Assistência" />
                   }
-                  @if (item.secondaryId) {
-                    <a class="team-link" [routerLink]="['/jogadores', item.secondaryId]">{{ item.secondary }}</a>
-                  } @else {
-                    {{ item.secondary }}
-                  }
+                  <ng-container [ngTemplateOutlet]="name" [ngTemplateOutletContext]="{ id: item.secondaryId, text: item.secondary }" />
                 </span>
               }
             </span>
@@ -75,3 +67,12 @@
     <app-notice class="message">Nenhum lance ainda.</app-notice>
   }
 </app-card>
+
+<!-- Nome de jogador da escalação: abre os detalhes dele na partida. Fora dela (ou sem cadastro), só o texto. -->
+<ng-template #name let-id="id" let-text="text">
+  @if (canOpen(id)) {
+    <button type="button" class="player-name team-link" (click)="openPlayer(id)">{{ text }}</button>
+  } @else {
+    {{ text }}
+  }
+</ng-template>

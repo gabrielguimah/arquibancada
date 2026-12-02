@@ -1,7 +1,6 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injector, computed, inject, signal } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
 import { Card } from '../../../shared/components/card/card';
 import { forkJoin } from 'rxjs';
 import { ApiFootball, RoundPlayer, RoundTeam } from '../../../api/api-football';
@@ -11,6 +10,7 @@ import { RoundNav } from '../../../shared/components/round-nav/round-nav';
 import { roundStarted } from '../../../shared/utils/fixture-status';
 import { formatRating, ratingClass } from '../../../shared/utils/rating';
 import { Notice } from '../../../shared/components/notice/notice';
+import { openRoundPlayerLazy } from '../../partida/match-player/open-match-player';
 
 // Linhas do campo, do ataque (em cima) ao goleiro (embaixo), na formação 4-3-3.
 const LINES: Array<{ position: RoundPlayer['position']; count: number }> = [
@@ -26,7 +26,7 @@ const REFRESH_MS = 60_000;
 /** Time da rodada em 4-3-3 (melhores notas por posição), com seletor de rodada. */
 @Component({
   selector: 'app-round-team',
-  imports: [Notice, Card, Crest, MatIcon, MatTooltip, PlayerPhoto, RoundNav, RouterLink],
+  imports: [Notice, Card, Crest, MatIcon, MatTooltip, PlayerPhoto, RoundNav],
   templateUrl: './round-team.html',
   styleUrl: './round-team.scss',
 })
@@ -143,6 +143,13 @@ export class RoundTeamCard {
   private fail() {
     this.loading.set(false);
     this.error.set(true);
+  }
+
+  private injector = inject(Injector);
+  /** Toque no jogador: os detalhes dele no jogo da rodada (com o link para a partida e para a página dele). */
+  protected openPlayer(p: RoundPlayer) {
+    const round = this.round();
+    if (round) openRoundPlayerLazy(this.injector, round, p.team.id, p.player.id);
   }
 
   protected isBest(p: RoundPlayer): boolean {

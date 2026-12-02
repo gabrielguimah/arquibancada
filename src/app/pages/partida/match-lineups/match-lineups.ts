@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input } from '@angular/core';
+import { Component, ElementRef, Injector, computed, inject, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { Card } from '../../../shared/components/card/card';
@@ -16,6 +16,7 @@ import { TeamSections } from '../utils/team-sections';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { Notice } from '../../../shared/components/notice/notice';
+import { openMatchPlayerLazy } from '../match-player/open-match-player';
 
 const NOT_STARTED = new Set(['TBD', 'NS', 'PST', 'CANC']);
 
@@ -71,4 +72,9 @@ export class MatchLineups {
 
   protected tip = playerTip;
 
+  private injector = inject(Injector);
+  /** Detalhes do jogador na partida (a janela acompanha as atualizações da partida). */
+  protected openPlayer(key: string) {
+    openMatchPlayerLazy(this.injector, this.fixture, key);
+  }
 }

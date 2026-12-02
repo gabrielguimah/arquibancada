@@ -1,0 +1,194 @@
+@if (player(); as p) {
+  <header class="head" [class.mvp]="p.spot.best">
+    <!-- Foto (com o escudo) e nome levam à página do jogador; sem cadastro na API, ficam sem link. -->
+    @if (p.spot.id) {
+      <a class="photo" [routerLink]="['/jogadores', p.spot.id]" mat-dialog-close tabindex="-1" aria-hidden="true">
+        <ng-container [ngTemplateOutlet]="photo" [ngTemplateOutletContext]="{ $implicit: p }" />
+      </a>
+    } @else {
+      <span class="photo"><ng-container [ngTemplateOutlet]="photo" [ngTemplateOutletContext]="{ $implicit: p }" /></span>
+    }
+    <div class="who">
+      <h2 id="match-player-title">
+        @if (p.spot.number !== null) {
+          <span class="number">{{ p.spot.number }}</span>
+        }
+        @if (p.spot.id) {
+          <a class="name team-link" [routerLink]="['/jogadores', p.spot.id]" mat-dialog-close>{{ p.spot.name }}</a>
+        } @else {
+          {{ p.spot.name }}
+        }
+        @if (p.spot.best) {
+          <span class="mvp-star" aria-label="Melhor da partida"><mat-icon aria-hidden="true">star</mat-icon></span>
+        }
+      </h2>
+      <p class="meta">
+        <span>{{ p.team.name }}</span>
+        @if (p.position) {
+          <span><span class="sep" aria-hidden="true">•</span>{{ p.position }}</span>
+        }
+      </p>
+      <p class="status">{{ p.status }}</p>
+    </div>
+    <div class="rating">
+      @if (p.spot.rating !== null) {
+        <span [class]="ratingClass(p.spot.rating)">{{ formatRating(p.spot.rating) }}</span>
+        @if (p.spot.provisional) {
+          <span class="rating-note">inicial</span>
+        } @else if (live()) {
+          <span class="rating-note live">ao vivo</span>
+        }
+      } @else if (p.played) {
+        <span [class]="noRating.class">{{ noRating.label }}</span>
+      }
+    </div>
+    <button type="button" class="close" mat-dialog-close aria-label="Fechar"><mat-icon>close</mat-icon></button>
+  </header>
+
+  @if (showMatch && fixture(); as f) {
+    <!-- Fora da página da partida (time da rodada): qual foi o jogo, com o link para ele. -->
+    <a class="match" [routerLink]="['/partida', f.fixture.id]" mat-dialog-close>
+      <img crest [src]="f.teams.home.logo" alt="" width="18" height="18" />
+      <span class="match-teams">{{ f.teams.home.name }} <strong>{{ f.goals.home }} x {{ f.goals.away }}</strong> {{ f.teams.away.name }}</span>
+      <img crest [src]="f.teams.away.logo" alt="" width="18" height="18" />
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    </a>
+  }
+
+  <div class="body">
+    @if (p.played) {
+      <dl class="facts">
+        @for (f of p.facts; track f.label) {
+          <div>
+            <dt>{{ f.label }}</dt>
+            <dd>{{ f.value }}</dd>
+          </div>
+        }
+      </dl>
+    }
+
+    @if (p.events.length) {
+      <section class="block" aria-labelledby="mp-events">
+        <h3 id="mp-events">Lances</h3>
+        <ol class="events">
+          @for (e of p.events; track $index) {
+            <li>
+              <span class="minute">{{ e.minute }}</span>
+              <span class="icon" aria-hidden="true">
+                @switch (e.kind) {
+                  @case ('goal') {
+                    <mat-icon>sports_soccer</mat-icon>
+                  }
+                  @case ('assist') {
+                    <mat-icon svgIcon="chuteira" />
+                  }
+                  @case ('missed-penalty') {
+                    <span class="missed">P</span>
+                  }
+                  @case ('yellow') {
+                    <span class="card-icon"></span>
+                  }
+                  @case ('red') {
+                    <span class="card-icon red"></span>
+                  }
+                  @case ('second-yellow') {
+                    <span class="card-icon second"></span>
+                  }
+                  @case ('sub-in') {
+                    <mat-icon class="in">arrow_upward</mat-icon>
+                  }
+                  @case ('sub-out') {
+                    <mat-icon class="out">arrow_downward</mat-icon>
+                  }
+                  @case ('var') {
+                    <span class="var-badge">VAR</span>
+                  }
+                }
+              </span>
+              <span class="text">
+                <strong>{{ e.label }}</strong>
+                @if (e.detail) {
+                  <span class="detail">{{ e.detail }}</span>
+                }
+              </span>
+              @if (e.score) {
+                <span class="score">{{ e.score }}</span>
+              }
+            </li>
+          }
+        </ol>
+      </section>
+    }
+
+    @if (p.groups.length) {
+      <div class="groups">
+        @for (g of p.groups; track g.id) {
+          <section class="block" [attr.aria-labelledby]="'mp-' + g.id">
+            <h3 [id]="'mp-' + g.id">{{ g.label }}</h3>
+            <dl class="stats">
+              @for (s of g.stats; track s.label) {
+                <div class="stat">
+                  <dt>{{ s.label }}</dt>
+                  <dd>
+                    {{ s.value }}
+                    @if (s.detail) {
+                      <span class="detail">{{ s.detail }}</span>
+                    }
+                  </dd>
+                  @if (s.ratio !== null) {
+                    <span class="bar" aria-hidden="true"><span [style.width.%]="s.ratio * 100"></span></span>
+                  }
+                </div>
+              }
+            </dl>
+          </section>
+        }
+      </div>
+    } @else if (!p.played) {
+      <app-notice class="message">{{ p.starter ? 'Os números aparecem quando o jogo começar.' : 'Não entrou em campo.' }}</app-notice>
+    } @else {
+      <app-notice class="message">A API ainda não mandou os números deste jogador.</app-notice>
+    }
+  </div>
+
+  @if (p.spot.id) {
+    <footer class="foot">
+      <a class="profile" [routerLink]="['/jogadores', p.spot.id]" mat-dialog-close>
+        Ver temporada do jogador <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      </a>
+    </footer>
+  }
+} @else if (!fixture() && !failed()) {
+  <!-- Partida carregando (time da rodada): esqueleto do cabeçalho, dos destaques e de um grupo. -->
+  <header class="head" aria-busy="true" aria-label="Carregando jogador">
+    <span class="sk sk-photo"></span>
+    <div class="who">
+      <span class="sk sk-line wide"></span>
+      <span class="sk sk-line"></span>
+    </div>
+    <button type="button" class="close" mat-dialog-close aria-label="Fechar"><mat-icon>close</mat-icon></button>
+  </header>
+  <div class="body" aria-hidden="true">
+    <div class="facts">
+      @for (i of [0, 1, 2]; track i) {
+        <span class="sk sk-fact"></span>
+      }
+    </div>
+    @for (i of [0, 1, 2, 3]; track i) {
+      <span class="sk sk-line wide"></span>
+    }
+  </div>
+} @else {
+  <header class="head">
+    <h2 id="match-player-title">Jogador</h2>
+    <button type="button" class="close" mat-dialog-close aria-label="Fechar"><mat-icon>close</mat-icon></button>
+  </header>
+  <app-notice class="message" [kind]="failed() ? 'error' : 'empty'">
+    {{ failed() ? 'Não foi possível carregar a partida do jogador.' : 'Jogador fora da escalação desta partida.' }}
+  </app-notice>
+}
+
+<ng-template #photo let-p>
+  <img class="player" playerPhoto [src]="p.spot.photo" alt="" width="64" height="64" />
+  <img class="crest" crest [src]="p.team.logo" alt="" width="22" height="22" />
+</ng-template>

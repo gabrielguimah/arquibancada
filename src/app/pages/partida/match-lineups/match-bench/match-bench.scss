@@ -243,6 +243,10 @@ li {
 .player-link {
   position: absolute;
   inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   border-radius: 4px;
 
   &:focus-visible {

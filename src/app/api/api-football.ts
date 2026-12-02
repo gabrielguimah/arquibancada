@@ -84,14 +84,34 @@ export interface FixtureTeamPlayers {
   players: Array<{
     player: { id: number; name: string; photo: string };
     statistics: Array<{
-      games: { minutes: number | null; rating: string | null; captain: boolean; substitute: boolean };
-      // Números do jogador na partida (somados por time nas estatísticas da partida).
-      passes?: { total: number | null; key: number | null };
-      tackles?: { total: number | null; interceptions: number | null };
+      games: {
+        minutes: number | null;
+        rating: string | null;
+        captain: boolean;
+        substitute: boolean;
+        number?: number | null;
+        /** G, D, M ou F. */
+        position?: string | null;
+      };
+      // Números do jogador na partida (somados por time nas estatísticas da partida; um a um nos detalhes
+      // do jogador na partida).
+      offsides?: number | null;
+      shots?: { total: number | null; on: number | null };
+      goals?: { total: number | null; conceded: number | null; assists: number | null; saves: number | null };
+      // `accuracy` aqui é o número de passes certos (texto: "27"), não a porcentagem.
+      passes?: { total: number | null; key: number | null; accuracy?: string | number | null };
+      tackles?: { total: number | null; blocks?: number | null; interceptions: number | null };
       duels?: { total: number | null; won: number | null };
-      dribbles?: { attempts: number | null; success: number | null };
+      dribbles?: { attempts: number | null; success: number | null; past?: number | null };
       fouls?: { drawn: number | null; committed: number | null };
-      penalty?: { won: number | null; commited: number | null };
+      cards?: { yellow: number | null; red: number | null };
+      penalty?: {
+        won: number | null;
+        commited: number | null;
+        scored?: number | null;
+        missed?: number | null;
+        saved?: number | null;
+      };
     }>;
   }>;
 }

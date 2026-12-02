@@ -89,7 +89,7 @@ describe('Escalações', () => {
     expect(byId.get(8)?.rating).toBeNull();
   });
 
-  it('reserva que entrou sem nota mostra "Indef."; quem não jogou fica sem selo', () => {
+  it('reserva que entrou sem nota mostra "Indef."; quem não jogou fica sem selo', async () => {
     TestBed.configureTestingModule({ imports: [MatchLineups], providers: [provideRouter([])] });
     TestBed.inject(MatIconRegistry).addSvgIconLiteral('chuteira', TestBed.inject(DomSanitizer).bypassSecurityTrustHtml('<svg></svg>'));
     const f = match();
@@ -113,8 +113,20 @@ describe('Escalações', () => {
     const tip = fixture.debugElement.queryAll(By.directive(MatTooltip)).find((d) => d.nativeElement === badge('D. Santos'));
     expect(tip?.injector.get(MatTooltip).message).toBe('Indefinido');
     expect(badge('N. Entrou')).toBeNull();
-    // Cada reserva leva à página do jogador.
-    expect(bench[0].querySelector('a.player-link')?.getAttribute('href')).toBe('/jogadores/7');
+    // Tocar num reserva abre os detalhes dele na partida, com o link para a página do jogador.
+    bench[0].querySelector<HTMLButtonElement>('button.player-link')!.click();
+    // A janela é carregada no toque: espera ela abrir.
+    const dialog = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLElement>('app-match-player');
+      if (!el) throw new Error('janela ainda fechada');
+      return el;
+    });
+    fixture.detectChanges();
+    expect(dialog.querySelector('h2')?.textContent).toContain('D. Santos');
+    expect(dialog.querySelector('a.profile')?.getAttribute('href')).toBe('/jogadores/7');
+    // Nome e foto também levam à página do jogador.
+    expect(dialog.querySelector('h2 a.name')?.getAttribute('href')).toBe('/jogadores/7');
+    expect(dialog.querySelector('a.photo')?.getAttribute('href')).toBe('/jogadores/7');
   });
 
   it('com gol e assistência, a assistência vai para o meio à direita', () => {

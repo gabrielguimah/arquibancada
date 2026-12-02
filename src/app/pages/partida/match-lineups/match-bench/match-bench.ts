@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Collapsible } from '../../../../shared/components/collapsible/collapsible';
 import { Crest } from '../../../../shared/directives/crest';
@@ -11,7 +11,6 @@ import { MatchAbsences } from '../match-absences/match-absences';
 import { MatchCoach } from '../match-coach/match-coach';
 import { TeamSections } from '../../utils/team-sections';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
 
 /**
  * Reservas e técnico de cada time, abaixo do campo: quem entrou primeiro (com o minuto), gols,
@@ -19,7 +18,7 @@ import { RouterLink } from '@angular/router';
  */
 @Component({
   selector: 'app-match-bench',
-  imports: [MatTooltip, Collapsible, Crest, MatchAbsences, MatchCoach, MatIcon, PlayerPhoto, RouterLink],
+  imports: [MatTooltip, Collapsible, Crest, MatchAbsences, MatchCoach, MatIcon, PlayerPhoto],
   templateUrl: './match-bench.html',
   styleUrl: './match-bench.scss',
 })
@@ -37,6 +36,8 @@ export class MatchBench {
     );
   });
   protected absencesOf = (teamId: number) => this.absences().get(teamId) ?? [];
+  /** Toque num reserva: a chave dele na partida (a escalação abre os detalhes). */
+  selectPlayer = output<string>();
   /** Técnico atual de cada time (pelo id), para quando a escalação não traz o técnico ou a foto dele. */
   coaches = input<Record<number, Coach | null>>({});
 

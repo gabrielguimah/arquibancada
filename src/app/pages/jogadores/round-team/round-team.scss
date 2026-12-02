@@ -226,6 +226,10 @@ $muted: var(--muted);
 .spot-link {
   position: absolute;
   inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   border-radius: 8px;
 
   &:focus-visible {

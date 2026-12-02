@@ -692,8 +692,10 @@ html {
   }
 }
 
-// Modal do time do coração (botão do cabeçalho): fundo da superfície, cantos e sombra dos painéis.
-.favorite-dialog {
+// Modal do time do coração (botão do cabeçalho) e detalhes do jogador na partida: fundo da superfície,
+// cantos e sombra dos painéis.
+.favorite-dialog,
+.match-player-dialog {
   @include mat.dialog-overrides(
     (
       container-color: var(--surface),

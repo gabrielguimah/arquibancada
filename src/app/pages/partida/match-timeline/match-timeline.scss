@@ -278,3 +278,13 @@ $muted: var(--muted);
 }
 
 // Aviso (app-notice, com o texto e a cor do site).
+
+// Nome que abre os detalhes do jogador: botão com cara de texto (o sublinhado no hover vem de .team-link).
+.player-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
